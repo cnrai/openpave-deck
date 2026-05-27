@@ -27,11 +27,14 @@
         --font-mono: 'Space Mono', monospace;
         --w: 1920px; --h: 1080px;
         /* PAVE Dark */
-        --pave-base: #0a0f1e; --pave-surface: #111827;
+        --pave-base: #0a0f1e; --pave-base-2: #0d1a33; --pave-surface: #111827;
         --pave-surface-2: #1e293b; --pave-surface-3: #334155;
-        --pave-accent: #c8ff00; --pave-accent-dim: #a3cc00;
+        --pave-accent: #e4fe54; --pave-accent-dim: #c8e030;
+        --pave-blue: #5b9bff; --pave-light-blue: #5b9bff; --pave-gold: #c8a04d;
         --pave-text: #f8fafc; --pave-text-secondary: #cbd5e1;
         --pave-muted: #94a3b8; --pave-border: #1e293b;
+        --pave-light-base: #ffffff; --pave-light-surface: #f6f7fb;
+        --pave-light-text: #0a0f1e; --pave-light-muted: #64748b; --pave-light-border: #e2e8f0;
         --pave-font-display: 'Plus Jakarta Sans', sans-serif;
         --pave-font-body: 'Inter', 'Plus Jakarta Sans', sans-serif;
         --pave-font-mono: 'JetBrains Mono', monospace;
@@ -403,8 +406,200 @@
       /* PAVE Divider — centered text */
       .slide.pave .pave-divider {
         flex: 1; display: flex; flex-direction: column; align-items: center;
-        justify-content: center; text-align: center; max-width: 800px; margin: 0 auto;
+        justify-content: center; text-align: center; max-width: 900px; margin: 0 auto;
+        position: relative; z-index: 2;
       }
+
+      /* =================================================================
+         PAVE — HERO BLEED (full-bleed background image + dark gradient)
+         Used by: cover, section dividers
+         ================================================================= */
+      .slide.pave.pave-hero-bleed {
+        padding: 80px 120px; background-size: cover; background-position: center;
+      }
+      .slide.pave.pave-hero-bleed::before {
+        content: ''; position: absolute; inset: 0;
+        background: linear-gradient(135deg, rgba(7,10,26,0.65) 0%, rgba(7,10,26,0.35) 45%, rgba(7,10,26,0.55) 100%),
+                    radial-gradient(ellipse at 50% 55%, rgba(7,10,26,0) 0%, rgba(7,10,26,0.25) 65%, rgba(7,10,26,0.75) 100%);
+        pointer-events: none; z-index: 1; display: block;
+      }
+      .slide.pave.pave-hero-bleed > * { position: relative; z-index: 2; }
+      .slide.pave.pave-hero-bleed .pave-chrome { padding-top: 60px; }
+
+      /* PAVE — Cover (full-bleed + bottom-anchored title block) */
+      .slide.pave.pave-cover { padding: 0; }
+      .slide.pave.pave-cover .cover-bg {
+        position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 0;
+      }
+      .slide.pave.pave-cover .cover-bg::after {
+        content: ''; position: absolute; inset: 0;
+        background: linear-gradient(135deg, rgba(7,10,26,0.78) 0%, rgba(7,10,26,0.48) 45%, rgba(30,42,94,0.55) 100%),
+                    radial-gradient(ellipse at 50% 65%, rgba(7,10,26,0) 0%, rgba(7,10,26,0.45) 70%, rgba(7,10,26,0.88) 100%);
+      }
+      .slide.pave.pave-cover .cover-content { position: absolute; inset: 0; padding: 120px; display: flex; flex-direction: column; justify-content: flex-end; z-index: 2; }
+
+      /* =================================================================
+         PAVE — LIGHT VARIANT (white background; swap logos to dark)
+         Used for: quote / testimonial / verdict slides
+         ================================================================= */
+      .slide.pave.pave-light {
+        background: var(--pave-light-base); color: var(--pave-light-text);
+      }
+      .slide.pave.pave-light .p-display,
+      .slide.pave.pave-light .p-headline,
+      .slide.pave.pave-light .p-title,
+      .slide.pave.pave-light .p-subtitle { color: var(--pave-light-text); }
+      .slide.pave.pave-light .p-body-large,
+      .slide.pave.pave-light .p-body { color: var(--pave-light-muted); }
+      .slide.pave.pave-light .p-label { color: var(--pave-blue); }
+      .slide.pave.pave-light .p-caption { color: var(--pave-light-muted); }
+      .slide.pave.pave-light .muted-text { color: var(--pave-light-muted); }
+      .slide.pave.pave-light .slide-number { color: var(--pave-light-muted); }
+      .slide.pave.pave-light .brand-bar {
+        background: linear-gradient(90deg, var(--pave-accent-dim), var(--pave-blue), var(--pave-accent-dim));
+      }
+
+      /* =================================================================
+         PAVE — LOGO SWAPPING by background brightness
+         Dark bg (default)  -> white PAVE + white client logo
+         Accent (lime) bg   -> black PAVE + dark client logo
+         Light (white) bg   -> black PAVE + dark client logo
+         ================================================================= */
+      .slide.pave .pave-chrome img.pave-logo.dark-logo { display: none; }
+      .slide.pave.pave-accent-bg .pave-chrome img.pave-logo.light-logo,
+      .slide.pave.pave-light .pave-chrome img.pave-logo.light-logo { display: none; }
+      .slide.pave.pave-accent-bg .pave-chrome img.pave-logo.dark-logo,
+      .slide.pave.pave-light .pave-chrome img.pave-logo.dark-logo { display: inline-block; }
+      .slide.pave.pave-accent-bg .pave-chrome .pave-client-tag img,
+      .slide.pave.pave-light .pave-chrome .pave-client-tag img {
+        filter: brightness(0); opacity: 0.85;
+      }
+
+      /* =================================================================
+         PAVE — CARD VARIANTS (from HKTB deck)
+         ================================================================= */
+      .slide.pave .card-clip {
+        background: rgba(13,26,51,0.85);
+        border: 1px solid rgba(228,254,84,0.30);
+        clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%);
+        padding: 28px 32px; display: flex; flex-direction: column; justify-content: center;
+      }
+      .slide.pave .card-clip.blue { border-color: rgba(91,155,255,0.45); }
+      .slide.pave .card-clip.gold { border-color: rgba(200,160,77,0.50); }
+
+      .slide.pave .card-num {
+        position: relative; background: rgba(13,26,51,0.6); border-radius: 12px;
+        padding: 28px 32px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);
+        display: flex; flex-direction: column; justify-content: flex-start;
+      }
+      .slide.pave .card-num .big-n {
+        position: absolute; top: -20px; right: 14px; font-family: var(--pave-font-display);
+        font-size: 120px; font-weight: 800; color: var(--pave-accent);
+        opacity: 0.10; line-height: 1; pointer-events: none;
+      }
+      .slide.pave .card-num > * { position: relative; }
+
+      .slide.pave .card-glass {
+        background: rgba(228,254,84,0.04); border-radius: 16px; padding: 28px 32px;
+        box-shadow: inset 0 0 0 1px rgba(228,254,84,0.2),
+                    inset 0 1px 0 rgba(255,255,255,0.05),
+                    0 1px 30px rgba(228,254,84,0.06);
+      }
+
+      .slide.pave .card-bracket { position: relative; padding: 32px; background: transparent; }
+      .slide.pave .card-bracket::before,
+      .slide.pave .card-bracket::after {
+        content: ""; position: absolute; width: 24px; height: 24px;
+        border: 2px solid var(--pave-accent);
+      }
+      .slide.pave .card-bracket::before { top: 0; left: 0; border-right: none; border-bottom: none; }
+      .slide.pave .card-bracket::after  { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+      .slide.pave .card-tag {
+        font-family: var(--pave-font-mono); font-size: 13px; letter-spacing: 0.18em;
+        font-weight: 700; text-transform: uppercase; color: var(--pave-accent); margin-bottom: 10px;
+      }
+      .slide.pave .card-tag.blue { color: var(--pave-blue); }
+      .slide.pave .card-tag.gold { color: var(--pave-gold); }
+      .slide.pave .card-h {
+        color: var(--pave-text); font-family: var(--pave-font-display); font-size: 26px;
+        font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; line-height: 1.2;
+      }
+      .slide.pave .card-p { font-size: 18px; color: var(--pave-text-secondary); line-height: 1.5; margin: 0; }
+      .slide.pave.pave-light .card-h { color: var(--pave-light-text); }
+      .slide.pave.pave-light .card-p { color: var(--pave-light-muted); }
+
+      /* =================================================================
+         PAVE — SIDES diagram (two side panels + central join icon)
+         ================================================================= */
+      .slide.pave .sides {
+        display: grid; grid-template-columns: 1fr auto 1fr; gap: 0; align-items: stretch;
+      }
+      .slide.pave .side-panel {
+        background: rgba(13,26,51,0.6); border: 1px solid rgba(228,254,84,0.2);
+        border-radius: 14px; padding: 36px 40px;
+      }
+      .slide.pave .side-panel.left  { border-color: rgba(91,155,255,0.35); }
+      .slide.pave .side-panel.right { border-color: rgba(228,254,84,0.35); }
+      .slide.pave .side-join { display: flex; align-items: center; justify-content: center; padding: 0 28px; }
+      .slide.pave .side-join i { color: var(--pave-accent); width: 48px; height: 48px; }
+
+      /* =================================================================
+         PAVE — ARCH boxes (architecture diagram)
+         ================================================================= */
+      .slide.pave .arch-box {
+        background: rgba(13,26,51,0.6); border: 1px solid var(--pave-surface-3);
+        border-radius: 12px; padding: 24px 26px; text-align: center;
+      }
+      .slide.pave .arch-box.accent {
+        border-color: rgba(228,254,84,0.4); background: rgba(228,254,84,0.05);
+      }
+      .slide.pave .arch-box .arch-label {
+        font-family: var(--pave-font-mono); font-size: 15px; letter-spacing: 0.16em;
+        color: var(--pave-accent); text-transform: uppercase; margin-bottom: 10px; font-weight: 700;
+      }
+      .slide.pave .arch-box .arch-name {
+        font-family: var(--pave-font-display); font-weight: 700; font-size: 26px;
+        color: var(--pave-text); line-height: 1.25;
+      }
+      .slide.pave .arch-box .arch-sub {
+        font-size: 18px; color: var(--pave-muted); margin-top: 8px; line-height: 1.4;
+      }
+
+      /* =================================================================
+         PAVE — TIMELINE (vertical timeline with dots)
+         ================================================================= */
+      .slide.pave .timeline {
+        display: flex; flex-direction: column; gap: 0; position: relative; padding-left: 44px;
+      }
+      .slide.pave .timeline::before {
+        content: ''; position: absolute; left: 9px; top: 10px; bottom: 10px;
+        width: 3px; background: var(--pave-surface-3);
+      }
+      .slide.pave .timeline-item { position: relative; padding: 0 0 40px 0; }
+      .slide.pave .timeline-item:last-child { padding-bottom: 0; }
+      .slide.pave .timeline-dot {
+        position: absolute; left: -44px; top: 8px; width: 22px; height: 22px;
+        border-radius: 50%; background: var(--pave-accent); border: 4px solid var(--pave-base);
+      }
+      .slide.pave .timeline-dot.dim { background: var(--pave-surface-3); }
+
+      /* =================================================================
+         PAVE — QUOTE block (oversized display quote, e.g. NEON slide)
+         ================================================================= */
+      .slide.pave .quote-block {
+        font-family: var(--pave-font-display); font-weight: 700;
+        font-size: 72px; line-height: 1.12; letter-spacing: -0.02em;
+      }
+      .slide.pave .quote-block.smaller { font-size: 60px; }
+
+      /* =================================================================
+         PAVE — ICON CIRCLE colour variants (lime / blue / gold)
+         ================================================================= */
+      .slide.pave .p-icon-circle.blue { background: rgba(91,155,255,0.12); }
+      .slide.pave .p-icon-circle.blue i { color: var(--pave-blue); }
+      .slide.pave .p-icon-circle.gold { background: rgba(200,160,77,0.15); }
+      .slide.pave .p-icon-circle.gold i { color: var(--pave-gold); }
 
       /* PAVE Compare columns */
       .slide.pave .compare-col {

@@ -2,8 +2,8 @@
 # Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL.
 
 name: deck
-version: 1.0.2
-description: "Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL. ~15 slide types across C&R light and PAVE dark themes."
+version: 1.1.0
+description: "Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL. ~22 slide types across C&R light and PAVE dark themes. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
 category: design
 
 author:

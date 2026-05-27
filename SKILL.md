@@ -246,19 +246,165 @@ contact-email: anne.so@candrholdings.com
 #### `pave-divider` — section break into PAVE territory
 ```
 ::: slide type=pave-divider
-kicker: Development Approach
-title: Powered by <span class="accent-text">PAVE Studio</span>
-body: One-sentence pitch.
-bg-image: https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1920&q=80
-bg-opacity: 0.5
+kicker: Section 03 &mdash; Feasibility Study
+title: Where do we<br>start?
+body: No big-bang rewrite means we start small and prove it. <em class="accent-text">Two slices</em>, chosen to prove the model without disrupting the live system.
+bg-image: assets/bg/two-slices.jpg     # if set, slide uses full-bleed hero-bleed by default
+variant: hero-bleed                      # explicit. Other options: accent | gradient
+:::
+```
+**Variants:**
+- `hero-bleed` (default when `bg-image` is set) — full-bleed bg image with cobalt gradient overlay
+- `accent` — lime-green background; PAVE + client logos auto-swap to **dark**
+- `gradient` — cobalt/purple gradient (the original look)
+
+#### `pave-cover` — full-bleed cover slide
+```
+::: slide type=pave-cover
+bg-image: assets/bg/cover-hero.jpg
+kicker: Feasibility Study &middot; v1.0
+title: HKTB QTS<br>Modernisation
+body: A structured assessment of the path off the JSF/OpenFaces stack.
+meta-tags:
+  - 4 phases &middot; 12 weeks
+  - HKD 200k &middot; Phase 1
+  - Signed feasibility report
+:::
+```
+PAVE × client lockup top-left, title block bottom-left, brand-bar bottom.
+
+#### `pave-quote` — big oversized testimonial / verdict (light bg)
+```
+::: slide type=pave-quote
+kicker: Industry analyst &middot; NEON 2024
+title: JSF and OpenFaces are end-of-life&hellip; modernisation is not optional.
+attribution: NEON &middot; Java EE modernisation report, p.14
+smaller: true                # use 60px instead of 72px for long quotes
+variant: accent              # optional &mdash; lime bg instead of white
+:::
+```
+On white (default) or lime (`variant: accent`) backgrounds, the PAVE wordmark and client logo
+automatically swap to **dark** so they remain visible. **Rule:** light backgrounds → dark logos.
+
+#### `pave-sides` — two-panel "sides" diagram (e.g. Studio / Agents)
+```
+::: slide type=pave-sides
+kicker: &sect; 4 &middot; One system, two sides
+title: One system, two sides
+intro: Build-time and run-time, working off the same data model.
+join-icon: arrow-left-right        # any lucide icon name
+left:
+  logo: assets/logos/pave/studio.png
+  kicker: Powered by PAVE Studio
+  title: Build the system
+  body: Agentic coding at build-time. Fast, opinionated, observable.
+  footer: &sect; 4.1 &middot; Studio
+right:
+  logo: assets/logos/pave/agents.png
+  kicker: Powered by PAVE Agents
+  title: Run the system
+  body: AI agents at run-time. Sit beside the human doing the work.
+  footer: &sect; 4.2 &middot; Agents
+outro: This is the shape &mdash; the next four slides show each side in detail.
 :::
 ```
 
+#### `pave-arch` — target-stack architecture diagram
+```
+::: slide type=pave-arch
+kicker: &sect; 3.2 &middot; Target stack
+title: What we will build &mdash; the digitisation piece
+intro: Three surfaces, one shared database.
+rows:
+  - heading: 01 &middot; What we will build &mdash; the digitisation piece
+    boxes:
+      - label: Public surface
+        name: QTS consumer listing
+        sub: React &middot; Next.js &middot; CDN
+        color: var(--pave-light-blue)
+      - label: Reviewer back-office (internal)
+        name: Assessor scoring &middot; reviewer queues
+        sub: React &middot; Next.js
+        accent: true
+      - label: Merchant surface
+        name: Application intake
+        sub: React &middot; Next.js
+:::
+```
+`color` overrides the label colour. `accent: true` gives the box a lime border + tint.
+
+#### `pave-timeline` — vertical timeline
+```
+::: slide type=pave-timeline
+kicker: Phase 1 &middot; Discovery &amp; Mobilisation
+title: D&amp;M timeline
+items:
+  - title: Week 1 &mdash; Kick-off
+    body: Stakeholder alignment, success criteria, access provisioning.
+  - title: Week 2-3 &mdash; Discovery sprints
+    body: Architecture audit, code archaeology, dependency mapping.
+  - title: Week 4 &mdash; Feasibility report
+    body: Findings, risks, slice candidates, costed roadmap.
+    dim: true                  # greys out the dot (use for "later" items)
+:::
+```
+
+#### `pave-thank-you` — dark closing slide
+```
+::: slide type=pave-thank-you
+kicker: Next steps
+title: Thank you.
+body: Questions, kick-off scheduling, and access provisioning &mdash; let&rsquo;s talk.
+contact-name: Anne So
+contact-email: anne.so@candrholdings.com
+meta-tags:
+  - C&R Wise AI Limited
+  - HKTB QTS &middot; v1.0
+:::
+```
+Dark variant of `thank-you` with lime-bordered pill chips.
+
 #### `pave-statement`, `pave-content`, `pave-case-study`, `pave-split`
 
-Same structure patterns as their C&R counterparts but with the dark theme. **Only use
-these when the slide is genuinely about PAVE Studio / PAVE methodology.** A section
-about anti-fraud, architecture, or pricing should *not* use PAVE slides.
+Same structure patterns as their C&R counterparts but with the dark theme.
+
+---
+
+### PAVE component classes — for ad-hoc HTML in `body:` fields
+
+When the standard slide types don't fit, drop raw HTML into `body:` using these component
+classes (all defined in `_head.html`, scoped under `.slide.pave`):
+
+| Class | Purpose |
+| --- | --- |
+| `card-clip` (+ `.blue`, `.gold`) | Clipped-corner card with neon-accent border |
+| `card-num` + child `.big-n` | Numbered card with oversized faded number in the corner |
+| `card-glass` | Translucent glass card with inset accent glow |
+| `card-bracket` | Corner-bracket card (`::before`/`::after` accent corners) |
+| `card-tag` (+ `.blue`, `.gold`) | Mono uppercase label inside a card |
+| `card-h` / `card-p` | Card headline / body paragraph |
+| `p-icon-circle` (+ `.blue`, `.gold`) | Round icon container; lime is default |
+| `sides` / `side-panel.left|.right` / `side-join` | Two-panel diagram (see `pave-sides`) |
+| `arch-box` (+ `.accent`) | Architecture box; lime tint when `.accent` |
+| `timeline` / `timeline-item` / `timeline-dot` (+ `.dim`) | Vertical timeline |
+| `quote-block` (+ `.smaller`) | Oversized display quote |
+| `tag.lime|.blue|.gold|.red|.green` | Small inline pill |
+
+### PAVE variant classes — applied to `.slide.pave`
+
+| Class | Effect |
+| --- | --- |
+| `pave-gradient` | Cobalt → purple → cobalt gradient bg |
+| `pave-surface` | Slightly lifted `#111827` surface bg |
+| `pave-accent-bg` | Lime-green bg &mdash; **logos swap to dark** |
+| `pave-light` | White bg &mdash; **logos swap to dark** |
+| `pave-hero-bleed` | Full-bleed bg image + dark gradient overlay |
+| `pave-cover` | Padding stripped; bottom-anchored content block |
+
+**Light-background rule (locked):** any slide on a white / lime / pale background MUST swap the
+PAVE wordmark to the black lockup. The CSS does this automatically as long as `pave-accent-bg`
+or `pave-light` is on the slide element &mdash; do not hand-swap.
+
 
 ---
 

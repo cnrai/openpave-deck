@@ -259,14 +259,19 @@ function chromeCnr(client, clientLogo, dark = false) {
 }
 
 function chromePave(client, clientLogo, surface = false) {
-  const logo = 'PAVE_logo_WHT_lockup_horizontal.png';
+  // Both light and dark PAVE logos are emitted; the CSS variant class on the
+  // slide swaps which one is visible. This means a single `chromePave()` call
+  // works correctly on dark / accent / light backgrounds.
   const tag = client
     ? (clientLogo
         ? `<div class="pave-client-tag" style="display:flex;align-items:center;"><img src="assets/${clientLogo}" alt="${escHtml(client)}" style="height:32px;filter:brightness(0) invert(1);opacity:0.9;display:block;" /></div>`
         : `<div class="pave-client-tag" style="color:var(--pave-text);font-size:15px;font-weight:600;"><span>${escHtml(client)}</span></div>`)
     : '';
   return `          <div class="pave-chrome">
-            <img src="assets/${logo}" alt="PAVE" class="pave-logo">
+            <span style="display:inline-flex;align-items:center;">
+              <img src="assets/PAVE_logo_WHT_lockup_horizontal.png" alt="PAVE" class="pave-logo light-logo">
+              <img src="assets/PAVE_logo_BLK_lockup_horizontal.png" alt="PAVE" class="pave-logo dark-logo">
+            </span>
             ${tag}
           </div>`;
 }
@@ -553,21 +558,192 @@ ${brandFooter(ctx.n)}
 }
 
 function R_paveDivider(s, ctx) {
-  const bg = s['bg-image']
+  // Three modes:
+  //   variant: hero-bleed (default if bg-image given) — full-bleed image + gradient
+  //   variant: accent — lime background, dark logos
+  //   default — purple/cobalt gradient
+  const isHeroBleed = s.variant === 'hero-bleed' || (s['bg-image'] && s.variant !== 'gradient' && s.variant !== 'accent');
+  const isAccent = s.variant === 'accent';
+  let variantClass;
+  let inlineStyle = '';
+  if (isHeroBleed) {
+    variantClass = 'pave-hero-bleed';
+    if (s['bg-image']) inlineStyle = `background-image:url('${escHtml(s['bg-image'])}');background-color:var(--pave-base);`;
+  } else if (isAccent) {
+    variantClass = 'pave-accent-bg';
+  } else {
+    variantClass = 'pave-gradient';
+  }
+  const bgLayer = (!isHeroBleed && s['bg-image'])
     ? `<div class="pave-bg-image" style="background-image:url('${escHtml(s['bg-image'])}');opacity:${s['bg-opacity'] || '0.5'};"></div>`
     : '';
-  return `        <section class="slide pave pave-gradient" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
-          ${bg}
+  return `        <section class="slide pave ${variantClass}" data-slide="${ctx.n}" style="display:flex;flex-direction:column;${inlineStyle}">
+          ${bgLayer}
 ${chromePave(ctx.client, ctx.clientLogo)}
           <div class="pave-divider">
+            ${s.kicker ? `<div class="anim anim-d1" style="margin-bottom:32px;"><p class="p-label" style="font-size:20px;">${inline(s.kicker)}</p></div>` : ''}
+            <div class="anim anim-d2" style="margin-bottom:32px;">
+              <h2 class="p-display" style="font-size:118px;">${inline(s.title || '')}</h2>
+            </div>
+            ${s.body ? `<div class="anim anim-d3"><p class="p-body-large" style="max-width:1000px;color:var(--pave-text);">${inline(s.body)}</p></div>` : ''}
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+// =============================================================================
+// New PAVE renderers — extracted from HKTB QTS feasibility deck
+// =============================================================================
+
+function R_paveCover(s, ctx) {
+  // Full-bleed cover with bottom-anchored title block
+  const bg = s['bg-image'] ? `<div class="cover-bg" style="background-image:url('${escHtml(s['bg-image'])}');"></div>` : `<div class="cover-bg" style="background:linear-gradient(135deg,var(--pave-base) 0%,var(--pave-base-2) 100%);"></div>`;
+  const meta = (s['meta-tags'] || []).map(t =>
+    `<span style="font-family:var(--pave-font-mono);font-size:14px;letter-spacing:0.16em;text-transform:uppercase;color:var(--pave-text-secondary);padding:8px 16px;border:1px solid rgba(228,254,84,0.3);border-radius:999px;background:rgba(228,254,84,0.06);">${inline(t)}</span>`
+  ).join('\n              ');
+  return `        <section class="slide pave pave-cover" data-slide="${ctx.n}">
+          ${bg}
+          <div class="cover-content">
+            <div class="anim anim-d1" style="display:flex;align-items:center;gap:24px;margin-bottom:auto;padding-top:60px;">
+              <img src="assets/PAVE_logo_WHT_lockup_horizontal.png" alt="PAVE" style="height:48px;">
+              ${ctx.client ? `<span style="color:var(--pave-muted);font-size:24px;font-weight:300;">&times;</span><span style="font-family:var(--pave-font-display);font-size:24px;font-weight:700;color:var(--pave-text);">${escHtml(ctx.client)}</span>` : ''}
+            </div>
+            <div class="anim anim-d2">
+              ${s.kicker ? `<p class="p-label" style="margin-bottom:24px;font-size:18px;">${inline(s.kicker)}</p>` : ''}
+              <h1 class="p-display" style="font-size:118px;margin-bottom:32px;">${inline(s.title || '')}</h1>
+              ${s.body ? `<p class="p-body-large" style="max-width:1100px;margin-bottom:32px;color:var(--pave-text);">${inline(s.body)}</p>` : ''}
+              ${meta ? `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:24px;">${meta}</div>` : ''}
+            </div>
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+function R_paveQuote(s, ctx) {
+  // Light variant — used for big testimonial / verdict slides
+  // bg=light (white, default) or bg=accent (lime green)
+  const variant = s.variant === 'accent' ? 'pave-accent-bg' : 'pave-light';
+  const attributionLine = s.attribution
+    ? `<div class="anim anim-d3" style="margin-top:48px;display:flex;align-items:center;gap:16px;"><div style="width:48px;height:3px;background:var(--pave-blue);"></div><p class="p-caption" style="font-size:16px;">${inline(s.attribution)}</p></div>`
+    : '';
+  return `        <section class="slide pave ${variant}" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
+${chromePave(ctx.client, ctx.clientLogo)}
+          <div class="pave-content" style="flex:1;justify-content:center;">
+            ${s.kicker ? `<div class="anim anim-d1" style="margin-bottom:32px;"><p class="p-label">${inline(s.kicker)}</p></div>` : ''}
+            <div class="anim anim-d2">
+              <blockquote class="quote-block${s.smaller ? ' smaller' : ''}" style="max-width:1500px;">&ldquo;${inline(s.title || '')}&rdquo;</blockquote>
+            </div>
+            ${attributionLine}
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+function R_paveSides(s, ctx) {
+  // Two-panel "sides" diagram with a centre join icon (slide 20 of HKTB deck)
+  const left = s.left || {};
+  const right = s.right || {};
+  const joinIcon = s['join-icon'] || 'arrow-left-right';
+  const renderPanel = (p, side) => `
+              <div class="side-panel ${side}">
+                ${p.logo ? `<img src="${escHtml(p.logo)}" alt="${escHtml(p.title || '')}" style="height:64px;object-fit:contain;margin-bottom:24px;">` : ''}
+                ${p.kicker ? `<p class="p-label" style="color:${side === 'left' ? 'var(--pave-blue)' : 'var(--pave-accent)'};margin-bottom:12px;">${inline(p.kicker)}</p>` : ''}
+                <h3 class="p-title" style="font-size:40px;margin-bottom:20px;">${inline(p.title || '')}</h3>
+                ${p.body ? `<p class="p-body" style="font-size:24px;line-height:1.5;">${inline(p.body)}</p>` : ''}
+                ${p.footer ? `<p class="p-caption" style="margin-top:24px;">${inline(p.footer)}</p>` : ''}
+              </div>`;
+  return `        <section class="slide pave" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
+${chromePave(ctx.client, ctx.clientLogo)}
+          <div class="pave-content" style="flex:1;justify-content:center;">
+            <div class="anim anim-d1" style="text-align:center;margin-bottom:56px;margin-top:64px;">
+              ${s.kicker ? `<p class="p-label" style="margin-bottom:16px;">${inline(s.kicker)}</p>` : ''}
+              <h2 class="p-headline">${inline(s.title || '')}</h2>
+              ${s.intro ? `<p class="p-body-large" style="max-width:1300px;margin:16px auto 0;">${inline(s.intro)}</p>` : ''}
+            </div>
+            <div class="anim anim-d2 sides">${renderPanel(left, 'left')}
+              <div class="side-join"><i data-lucide="${escHtml(joinIcon)}"></i></div>${renderPanel(right, 'right')}
+            </div>
+            ${s.outro ? `<div class="anim anim-d3" style="text-align:center;margin-top:48px;"><p class="p-body" style="font-size:22px;color:var(--pave-muted);">${inline(s.outro)}</p></div>` : ''}
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+function R_paveArch(s, ctx) {
+  // Target-stack / architecture diagram with rows of arch-boxes
+  const rows = (s.rows || []).map(row => {
+    const boxes = (row.boxes || []).map(b =>
+      `<div class="arch-box${b.accent ? ' accent' : ''}">
+                  <div class="arch-label"${b.color ? ` style="color:${escHtml(b.color)};"` : ''}>${inline(b.label || '')}</div>
+                  <div class="arch-name">${inline(b.name || '')}</div>
+                  ${b.sub ? `<div class="arch-sub">${inline(b.sub)}</div>` : ''}
+                </div>`).join('\n                ');
+    const cols = (row.boxes || []).length;
+    return `<div style="margin-bottom:32px;">
+              ${row.heading ? `<p class="p-label" style="margin-bottom:14px;text-align:center;">${inline(row.heading)}</p>` : ''}
+              <div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:20px;justify-content:center;">
+                ${boxes}
+              </div>
+            </div>`;
+  }).join('\n            ');
+  return `        <section class="slide pave pave-surface" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
+${chromePave(ctx.client, ctx.clientLogo)}
+          <div class="pave-content" style="flex:1;justify-content:center;">
+            <div class="anim anim-d1" style="text-align:center;margin-bottom:40px;">
+              ${s.kicker ? `<p class="p-label" style="margin-bottom:12px;">${inline(s.kicker)}</p>` : ''}
+              <h2 class="p-headline">${inline(s.title || '')}</h2>
+              ${s.intro ? `<p class="p-body-large" style="max-width:1300px;margin:16px auto 0;">${inline(s.intro)}</p>` : ''}
+            </div>
+            <div class="anim anim-d2">${rows}</div>
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+function R_paveTimeline(s, ctx) {
+  // Vertical timeline (e.g. D&M timeline slide). Items: {title, body, dim?}
+  const items = (s.items || []).map(it =>
+    `<div class="timeline-item">
+                <div class="timeline-dot${it.dim ? ' dim' : ''}"></div>
+                <p class="p-subtitle" style="font-size:24px;margin-bottom:8px;">${inline(it.title || '')}</p>
+                ${it.body ? `<p class="p-body">${inline(it.body)}</p>` : ''}
+              </div>`).join('\n              ');
+  return `        <section class="slide pave" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
+${chromePave(ctx.client, ctx.clientLogo)}
+          <div class="pave-content" style="flex:1;justify-content:center;">
             <div class="anim anim-d1" style="margin-bottom:32px;">
-              <img src="assets/PAVE_logo_WHT_lockup_horizontal.png" alt="PAVE" style="height:80px;">
+              ${s.kicker ? `<p class="p-label" style="margin-bottom:12px;">${inline(s.kicker)}</p>` : ''}
+              <h2 class="p-headline">${inline(s.title || '')}</h2>
+              ${s.intro ? `<p class="p-body-large" style="max-width:1300px;margin-top:16px;">${inline(s.intro)}</p>` : ''}
             </div>
-            ${s.kicker ? `<div class="anim anim-d2"><p class="p-label" style="margin-bottom:24px;">${inline(s.kicker)}</p></div>` : ''}
-            <div class="anim anim-d3">
-              <h2 class="p-display" style="margin-bottom:24px;">${inline(s.title || '')}</h2>
+            <div class="anim anim-d2 timeline" style="max-width:1100px;">
+              ${items}
             </div>
-            ${s.body ? `<div class="anim anim-d4"><p class="p-body-large muted-text">${inline(s.body)}</p></div>` : ''}
+          </div>
+${brandFooter(ctx.n)}
+        </section>`;
+}
+
+function R_paveThankYou(s, ctx) {
+  // Closing slide — dark variant of thank-you
+  const name = s['contact-name'] || ctx.contactName;
+  const email = s['contact-email'] || ctx.contactEmail;
+  const meta = (s['meta-tags'] || []).map(t =>
+    `<span style="font-family:var(--pave-font-mono);font-size:14px;letter-spacing:0.12em;text-transform:uppercase;color:var(--pave-text);padding:10px 18px;border:1px solid rgba(228,254,84,0.4);border-radius:999px;background:rgba(228,254,84,0.08);">${inline(t)}</span>`
+  ).join('\n              ');
+  return `        <section class="slide pave" data-slide="${ctx.n}" style="display:flex;flex-direction:column;">
+${chromePave(ctx.client, ctx.clientLogo)}
+          <div class="pave-content" style="flex:1;justify-content:center;text-align:center;align-items:center;">
+            ${s.kicker ? `<div class="anim anim-d1" style="margin-bottom:32px;"><p class="p-label">${inline(s.kicker)}</p></div>` : ''}
+            <div class="anim anim-d2">
+              <h1 class="p-display" style="font-size:118px;margin-bottom:32px;">${inline(s.title || 'Thank you')}</h1>
+            </div>
+            ${s.body ? `<div class="anim anim-d3"><p class="p-body-large" style="max-width:1100px;color:var(--pave-text);">${inline(s.body)}</p></div>` : ''}
+            <div class="anim anim-d4" style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:48px;">
+              ${name ? `<span style="font-family:var(--pave-font-mono);font-size:14px;letter-spacing:0.12em;text-transform:uppercase;color:var(--pave-text);padding:10px 18px;border:1px solid rgba(228,254,84,0.4);border-radius:999px;background:rgba(228,254,84,0.08);">${escHtml(name)}</span>` : ''}
+              ${email ? `<span style="font-family:var(--pave-font-mono);font-size:14px;letter-spacing:0.12em;text-transform:uppercase;color:var(--pave-text);padding:10px 18px;border:1px solid rgba(228,254,84,0.4);border-radius:999px;background:rgba(228,254,84,0.08);">${escHtml(email)}</span>` : ''}
+              ${meta}
+            </div>
           </div>
 ${brandFooter(ctx.n)}
         </section>`;
@@ -896,6 +1072,12 @@ const RENDERERS = {
   'compare': R_compare,
   'process-steps': R_processSteps,
   'pave-divider': R_paveDivider,
+  'pave-cover': R_paveCover,
+  'pave-quote': R_paveQuote,
+  'pave-sides': R_paveSides,
+  'pave-arch': R_paveArch,
+  'pave-timeline': R_paveTimeline,
+  'pave-thank-you': R_paveThankYou,
   'pave-statement': R_paveStatement,
   'pave-case-study': R_paveCaseStudy,
   'pave-content': R_paveContent,
@@ -998,10 +1180,17 @@ function listTypes() {
   case-study      2-col light case study with image collage and hero stat
   compare         Two-column dark before/after with red ✗ and green ✓ items
   process-steps   3-4 numbered steps in a row with chevrons (PAVE dark)
-  pave-divider    PAVE-themed transition slide (big text on gradient)
+  pave-cover      Full-bleed PAVE cover slide (bg image + bottom-anchored title block + meta tags)
+  pave-divider    PAVE section divider — supports variants: hero-bleed (full-bleed bg image), accent (lime bg, dark logos), gradient (default cobalt/purple)
+  pave-quote      Big oversized testimonial / verdict (white bg by default; variant=accent for lime bg). Logos swap to dark automatically.
   pave-statement  PAVE-themed bold statement with optional small stat tiles
+  pave-sides      Two-panel "sides" diagram (e.g. Studio / Agents) with central join icon
+  pave-arch       Architecture diagram with grouped rows of arch-boxes
+  pave-timeline   Vertical timeline with lime dots (use 'dim: true' on items to grey them out)
+  pave-thank-you  Dark closing slide with contact info on lime-bordered pill chips
   pave-case-study PAVE-themed dark case study with tags + stat + image(s)
   pave-content    Generic PAVE-themed content (title + bullets and/or items)
+  pave-split      PAVE split layout (left text / right visual)
   pricing-table   C&R light pricing/roadmap rows (label / value / note)
   thank-you       Closing C&R blue slide with contact details
   client-grid     C&R coloured grid of client logos with embedded text block
