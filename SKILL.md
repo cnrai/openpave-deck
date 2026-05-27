@@ -58,6 +58,51 @@ open /tmp/<deck-title>-deck/index.html
 
 ---
 
+## Theme selection — three subcommands
+
+Theme is chosen **per slide** via the slide `type=` in the DSL. The CLI exposes
+three subcommands to control how the renderer treats those types:
+
+| Command | Effect |
+| --- | --- |
+| `deck generate <input>` | Render slides exactly as authored. Each slide type picks its own theme (e.g. `title` is C&R light, `pave-cover` is PAVE dark). Use this when you have a mixed deck. |
+| `deck light <input>` | Force C&R light theme end-to-end. Any `pave-*` slide type is remapped to its C&R equivalent before rendering. |
+| `deck dark <input>` | Force PAVE dark theme end-to-end. Any generic slide type is remapped to its `pave-*` equivalent before rendering. |
+
+**When to use each:**
+- Writing a mixed deck (most C&R proposals with one PAVE section) → `generate`
+- Writing a pure C&R deck where you don't want to think about themes → `light`
+- Writing a pure PAVE deck (PAVE platform pitch, internal PAVE doc) → `dark`
+
+**Remap tables** (run `deck list-themes` for the live version):
+
+`dark` (light → PAVE):
+```
+title          → pave-cover
+split          → pave-split
+case-study     → pave-case-study
+big-statement  → pave-statement
+thank-you      → pave-thank-you
+compare, process-steps  already dark by default
+feature-grid, stats-grid, pricing-table, client-grid, phase-bars
+                        no PAVE equivalent — stay light (warning)
+```
+
+`light` (PAVE → C&R):
+```
+pave-cover      → title
+pave-split      → split
+pave-case-study → case-study
+pave-statement  → big-statement
+pave-thank-you  → thank-you
+pave-content    → split
+pave-divider    → big-statement
+pave-sides, pave-arch, pave-timeline, pave-quote
+                        no C&R equivalent — stay dark (warning)
+```
+
+---
+
 ## DSL syntax
 
 A deck file has front-matter `@key: value` lines, then one or more slide blocks:

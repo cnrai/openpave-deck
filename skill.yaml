@@ -2,8 +2,8 @@
 # Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL.
 
 name: deck
-version: 1.1.0
-description: "Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL. ~22 slide types across C&R light and PAVE dark themes. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
+version: 1.2.0
+description: "Generate beautiful C&R/PAVE-branded HTML presentation decks from an explicit slide DSL. Three commands: `deck generate` (mixed themes per slide), `deck light` (force C&R), `deck dark` (force PAVE). ~22 slide types across C&R light and PAVE dark themes. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
 category: design
 
 author:
@@ -65,7 +65,7 @@ usage_notes: |
 # Available commands
 commands:
   - name: generate
-    description: Generate a 1920x1080 HTML deck from a slide DSL markdown file
+    description: Render slides as authored (each slide type picks its own theme)
     args:
       - "<input>"
     options:
@@ -78,6 +78,28 @@ commands:
       - 'generate /tmp/deck.md --client "Acme" --client-logo /tmp/acme-logo.png'
       - 'generate proposal.md --output-dir ./build'
 
+  - name: light
+    description: Force C&R light theme — remap any pave-* slide types to their C&R equivalents
+    args:
+      - "<input>"
+    options:
+      - --output-dir <dir>
+      - --client <name>
+      - --client-logo <path>
+    examples:
+      - 'light proposal.md --client "Acme"'
+
+  - name: dark
+    description: Force PAVE dark theme — remap generic slide types to their pave-* equivalents
+    args:
+      - "<input>"
+    options:
+      - --output-dir <dir>
+      - --client <name>
+      - --client-logo <path>
+    examples:
+      - 'dark proposal.md --client "Acme"'
+
   - name: fetch-logo
     description: Find a client logo on the web (homepage scrape with favicon fallback)
     options:
@@ -87,5 +109,8 @@ commands:
     examples:
       - 'fetch-logo --client "Acme" --domain acme.com --output /tmp/acme-logo.png'
 
+  - name: list-types
+    description: Show all available slide types
+
   - name: list-themes
-    description: Show available themes (cnr / pave) and per-slide-type theme defaults
+    description: Show available themes (light / dark) and the remap tables

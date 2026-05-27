@@ -1102,7 +1102,8 @@ function generate(args) {
     process.exit(1);
   }
   const src = fs.readFileSync(inputPath, 'utf8');
-  const { meta, slides } = parseDeck(src);
+  const { meta, slides: rawSlides } = parseDeck(src);
+  const slides = applyThemeRemap(rawSlides, args.theme);
 
   if (slides.length === 0) {
     console.error('Error: no `::: slide type=...` blocks found in input.');
@@ -1288,25 +1289,123 @@ async function fetchLogo(args) {
 }
 
 // =============================================================================
+// Theme remap tables — used by `deck light` and `deck dark`
+// =============================================================================
+// `dark` forces a PAVE-themed deck: any generic slide type is remapped to its
+// PAVE equivalent where one exists. Types that have no PAVE equivalent stay
+// as-is (they remain light) and a warning is printed.
+const DARK_REMAP = {
+  'title': 'pave-cover',
+  'split': 'pave-split',
+  'case-study': 'pave-case-study',
+  'big-statement': 'pave-statement',
+  'thank-you': 'pave-thank-you',
+  // `compare` and `process-steps` already render dark by default — no remap
+  // `feature-grid`, `stats-grid`, `pricing-table`, `client-grid`, `phase-bars`
+  //   have no PAVE equivalent yet — they stay light.
+};
+// `light` forces a C&R-themed deck: any pave-* slide type is remapped back to
+// its C&R equivalent. PAVE-only slide types (sides / arch / timeline / quote)
+// have no C&R counterpart and stay as-is with a warning.
+const LIGHT_REMAP = {
+  'pave-cover': 'title',
+  'pave-split': 'split',
+  'pave-case-study': 'case-study',
+  'pave-statement': 'big-statement',
+  'pave-thank-you': 'thank-you',
+  'pave-content': 'split',
+  'pave-divider': 'big-statement',
+  // pave-sides / pave-arch / pave-timeline / pave-quote have no light analogue
+};
+
+function applyThemeRemap(slides, theme) {
+  if (!theme) return slides;
+  const table = theme === 'dark' ? DARK_REMAP : theme === 'light' ? LIGHT_REMAP : null;
+  if (!table) return slides;
+  const warnings = new Set();
+  const out = slides.map(s => {
+    const next = table[s.type];
+    if (next) return { ...s, type: next };
+    // No remap entry — flag types that visually clash with the chosen theme
+    const clashes = theme === 'dark'
+      ? ['feature-grid','stats-grid','pricing-table','client-grid','phase-bars']
+      : ['pave-sides','pave-arch','pave-timeline','pave-quote'];
+    if (clashes.includes(s.type)) warnings.add(s.type);
+    return s;
+  });
+  if (warnings.size) {
+    console.warn(`! theme=${theme}: the following slide types have no ${theme === 'dark' ? 'PAVE' : 'C&R'} equivalent and were left as-is: ${[...warnings].join(', ')}`);
+  }
+  return out;
+}
+
+function listThemes() {
+  console.log(`openpave-deck themes:
+
+  light  — C&R light theme (white bg, blue accents). Default for \`deck generate\`.
+  dark   — PAVE dark theme (cobalt bg, neon lime accents).
+
+Commands:
+  deck generate <input>          Render slides as authored (each type picks its own theme)
+  deck light <input>             Force C&R: remap pave-* types → C&R equivalents
+  deck dark  <input>             Force PAVE: remap generic types → pave-* equivalents
+
+Theme is chosen per slide via the slide \`type=\` in the DSL. The light/dark
+subcommands wrap \`generate\` with a remap table — useful when you want to
+flip an existing deck end-to-end without rewriting every slide block.
+
+Remap table — dark (light → PAVE):
+  title          → pave-cover
+  split          → pave-split
+  case-study     → pave-case-study
+  big-statement  → pave-statement
+  thank-you      → pave-thank-you
+  compare, process-steps      already dark by default
+  feature-grid, stats-grid, pricing-table, client-grid, phase-bars
+                              no PAVE equivalent — stay light (warning emitted)
+
+Remap table — light (PAVE → C&R):
+  pave-cover     → title
+  pave-split     → split
+  pave-case-study→ case-study
+  pave-statement → big-statement
+  pave-thank-you → thank-you
+  pave-content   → split
+  pave-divider   → big-statement
+  pave-sides, pave-arch, pave-timeline, pave-quote
+                              no C&R equivalent — stay dark (warning emitted)
+`);
+}
+
+// =============================================================================
 // Entry
 // =============================================================================
 function main() {
   const [, , cmd, ...rest] = process.argv;
   const args = parseArgs(rest);
   switch (cmd) {
-    case 'generate': return generate(args);
-    case 'fetch-logo': return fetchLogo(args);
-    case 'list-types': return listTypes();
+    case 'generate':    return generate(args);
+    case 'light':       return generate({ ...args, theme: 'light' });
+    case 'dark':        return generate({ ...args, theme: 'dark' });
+    case 'fetch-logo':  return fetchLogo(args);
+    case 'list-types':  return listTypes();
+    case 'list-themes': return listThemes();
     case undefined:
     case '-h':
     case '--help':
       console.log(`openpave-deck — render a C&R/PAVE branded HTML deck from a slide DSL.
 
 Commands:
-  generate <input.deck> [--output-dir <dir>] [--client <name>] [--client-logo <path>]
-                        [--contact-name <name>] [--contact-email <email>]
+  generate <input.deck>  Render as authored (mixed themes by slide type)
+  light    <input.deck>  Force C&R light theme (remap pave-* → C&R)
+  dark     <input.deck>  Force PAVE dark theme (remap generic → pave-*)
   fetch-logo --client <name> [--domain <example.com>] [--output <path>]
-  list-types
+  list-types             List all slide types
+  list-themes            List themes + remap tables
+
+Common options for generate/light/dark:
+  --output-dir <dir>  --client <name>  --client-logo <path>
+  --contact-name <name>  --contact-email <email>
 `); return;
     default:
       console.error(`Unknown command: ${cmd}`);
