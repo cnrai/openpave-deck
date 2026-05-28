@@ -1342,17 +1342,16 @@ function applyThemeRemap(slides, theme) {
 function listThemes() {
   console.log(`openpave-deck themes:
 
-  light  — C&R light theme (white bg, blue accents). Default for \`deck generate\`.
+  light  — C&R light theme (white bg, blue accents).
   dark   — PAVE dark theme (cobalt bg, neon lime accents).
 
 Commands:
-  deck generate <input>          Render slides as authored (each type picks its own theme)
-  deck light <input>             Force C&R: remap pave-* types → C&R equivalents
-  deck dark  <input>             Force PAVE: remap generic types → pave-* equivalents
+  deck light <input>             Render as a C&R light deck (remap pave-* → C&R)
+  deck dark  <input>             Render as a PAVE dark deck  (remap generic → pave-*)
 
-Theme is chosen per slide via the slide \`type=\` in the DSL. The light/dark
-subcommands wrap \`generate\` with a remap table — useful when you want to
-flip an existing deck end-to-end without rewriting every slide block.
+Theme is enforced at the deck level by the subcommand. Slide \`type=\` values in
+the DSL are remapped to the chosen theme via the tables below; types with no
+counterpart in the chosen theme are left as-is and emit a warning.
 
 Remap table — dark (light → PAVE):
   title          → pave-cover
@@ -1384,26 +1383,27 @@ function main() {
   const [, , cmd, ...rest] = process.argv;
   const args = parseArgs(rest);
   switch (cmd) {
-    case 'generate':    return generate(args);
     case 'light':       return generate({ ...args, theme: 'light' });
     case 'dark':        return generate({ ...args, theme: 'dark' });
     case 'fetch-logo':  return fetchLogo(args);
     case 'list-types':  return listTypes();
     case 'list-themes': return listThemes();
+    case 'generate':
+      console.error(`The \`generate\` command was removed in v2.0.0. Use \`deck light\` for a C&R deck or \`deck dark\` for a PAVE deck.`);
+      process.exit(2);
     case undefined:
     case '-h':
     case '--help':
       console.log(`openpave-deck — render a C&R/PAVE branded HTML deck from a slide DSL.
 
 Commands:
-  generate <input.deck>  Render as authored (mixed themes by slide type)
-  light    <input.deck>  Force C&R light theme (remap pave-* → C&R)
-  dark     <input.deck>  Force PAVE dark theme (remap generic → pave-*)
+  light <input.deck>   Render as a C&R light deck (remap pave-* → C&R)
+  dark  <input.deck>   Render as a PAVE dark deck  (remap generic → pave-*)
   fetch-logo --client <name> [--domain <example.com>] [--output <path>]
-  list-types             List all slide types
-  list-themes            List themes + remap tables
+  list-types           List all slide types
+  list-themes          List themes + remap tables
 
-Common options for generate/light/dark:
+Common options for light/dark:
   --output-dir <dir>  --client <name>  --client-logo <path>
   --contact-name <name>  --contact-email <email>
 `); return;

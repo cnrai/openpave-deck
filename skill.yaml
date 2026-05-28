@@ -2,8 +2,8 @@
 # Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL.
 
 name: deck
-version: 1.2.0
-description: "Generate beautiful C&R/PAVE-branded HTML presentation decks from an explicit slide DSL. Three commands: `deck generate` (mixed themes per slide), `deck light` (force C&R), `deck dark` (force PAVE). ~22 slide types across C&R light and PAVE dark themes. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
+version: 2.0.0
+description: "Generate beautiful C&R/PAVE-branded HTML presentation decks from an explicit slide DSL. Two commands: `deck light` (C&R light theme) and `deck dark` (PAVE dark theme). ~22 slide types. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
 category: design
 
 author:
@@ -64,8 +64,8 @@ usage_notes: |
 
 # Available commands
 commands:
-  - name: generate
-    description: Render slides as authored (each slide type picks its own theme)
+  - name: light
+    description: Render a C&R light deck. Remaps any pave-* slide types to their C&R equivalents.
     args:
       - "<input>"
     options:
@@ -75,30 +75,20 @@ commands:
       - --contact-name <name>
       - --contact-email <email>
     examples:
-      - 'generate /tmp/deck.md --client "Acme" --client-logo /tmp/acme-logo.png'
-      - 'generate proposal.md --output-dir ./build'
-
-  - name: light
-    description: Force C&R light theme — remap any pave-* slide types to their C&R equivalents
-    args:
-      - "<input>"
-    options:
-      - --output-dir <dir>
-      - --client <name>
-      - --client-logo <path>
-    examples:
-      - 'light proposal.md --client "Acme"'
+      - 'light proposal.md --client "Acme" --client-logo /tmp/acme-logo.png'
 
   - name: dark
-    description: Force PAVE dark theme — remap generic slide types to their pave-* equivalents
+    description: Render a PAVE dark deck. Remaps generic slide types to their pave-* equivalents.
     args:
       - "<input>"
     options:
       - --output-dir <dir>
       - --client <name>
       - --client-logo <path>
+      - --contact-name <name>
+      - --contact-email <email>
     examples:
-      - 'dark proposal.md --client "Acme"'
+      - 'dark pave-pitch.md --client "Acme"'
 
   - name: fetch-logo
     description: Find a client logo on the web (homepage scrape with favicon fallback)

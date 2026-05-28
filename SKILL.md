@@ -48,8 +48,10 @@ dropbox_read "/CnR/Client/Project/proposal.paper"
 node /path/to/openpave-deck/index.js fetch-logo \
   --client "Acme" --domain acme.com --output /tmp/acme-logo.png
 
-# 4. Generate
-node /path/to/openpave-deck/index.js generate /tmp/deck.md \
+# 4. Render — pick the theme:
+#   light  → C&R light deck (white bg, blue)
+#   dark   → PAVE dark deck  (cobalt bg, lime)
+node /path/to/openpave-deck/index.js light /tmp/deck.md \
   --client Acme --client-logo /tmp/acme-logo.png
 
 # 5. Open the result
@@ -58,23 +60,18 @@ open /tmp/<deck-title>-deck/index.html
 
 ---
 
-## Theme selection — three subcommands
+## Theme selection — two subcommands
 
-Theme is chosen **per slide** via the slide `type=` in the DSL. The CLI exposes
-three subcommands to control how the renderer treats those types:
+There are exactly two ways to render a deck. Pick one based on the audience:
 
-| Command | Effect |
+| Command | When to use |
 | --- | --- |
-| `deck generate <input>` | Render slides exactly as authored. Each slide type picks its own theme (e.g. `title` is C&R light, `pave-cover` is PAVE dark). Use this when you have a mixed deck. |
-| `deck light <input>` | Force C&R light theme end-to-end. Any `pave-*` slide type is remapped to its C&R equivalent before rendering. |
-| `deck dark <input>` | Force PAVE dark theme end-to-end. Any generic slide type is remapped to its `pave-*` equivalent before rendering. |
+| `deck light <input>` | C&R light theme. Default for client-facing C&R proposals. Any `pave-*` slide types in the DSL are remapped to their C&R equivalents before rendering. |
+| `deck dark <input>`  | PAVE dark theme. Use for PAVE platform pitches, internal PAVE docs, or any deck where PAVE is the brand on stage. Any generic slide types are remapped to their `pave-*` equivalents. |
 
-**When to use each:**
-- Writing a mixed deck (most C&R proposals with one PAVE section) → `generate`
-- Writing a pure C&R deck where you don't want to think about themes → `light`
-- Writing a pure PAVE deck (PAVE platform pitch, internal PAVE doc) → `dark`
+There is **no** "mixed" or "as-authored" mode. The subcommand decides the theme for the whole deck. Author your DSL with whichever slide types feel natural — the renderer will translate them to match.
 
-**Remap tables** (run `deck list-themes` for the live version):
+**Remap tables** (live: `deck list-themes`):
 
 `dark` (light → PAVE):
 ```
@@ -483,16 +480,22 @@ or `pave-light` is on the slide element &mdash; do not hand-swap.
 
 ## CLI
 
-### `generate <input.md>`
+### `light <input.md>` and `dark <input.md>`
 
 ```
-node /path/to/openpave-deck/index.js generate <input.md> \
-  [--output-dir <dir>] \
-  [--client <name>] \
-  [--client-logo <path-to-logo.png>] \
-  [--contact-name <name>] \
+node /path/to/openpave-deck/index.js light <input.md> \
+  [--output-dir <dir>]        # defaults to <inputDir>/<slug>-deck
+  [--client <name>]           # overrides @client front-matter
+  [--client-logo <path>]      # copied to assets/, used in chrome
+  [--contact-name <name>]
   [--contact-email <email>]
+
+node /path/to/openpave-deck/index.js dark <input.md> [same options]
 ```
+
+`light` renders the deck in the C&R light theme (white bg, blue accents).
+`dark` renders the deck in the PAVE dark theme (cobalt bg, neon lime accents).
+See the **Theme selection** section above for the remap tables.
 
 Output goes to `<input-dir>/<slugified-title>-deck/index.html`.
 
