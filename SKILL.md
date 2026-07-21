@@ -1,10 +1,13 @@
-# openpave-deck
-
-Generate a beautiful **C&R-branded HTML presentation deck** from an explicit slide DSL.
-The skill is a pure renderer — *you* (the calling LLM) decide the slide type for every
-slide. There is no auto-detection or auto-pagination.
-
 ---
+name: deck
+description: Use when generating HTML slide decks with the PAVE Design System — AI/tech proposals, F&A automation decks, enterprise AI presentations, or any deck needing the PAVE dark + lime-green accent visual language
+---
+
+# PAVE Deck
+
+## Overview
+
+Generate self-contained 1920×1080 HTML slide decks using the **PAVE Design System**. Single-command CLI produces a complete HTML file with inline CSS, embedded logos, keyboard navigation, a fixed 5px gradient brand bar at the viewport bottom, and a fixed slide number at the bottom-right.
 
 ## Authoring Philosophy — read this first
 
@@ -26,510 +29,445 @@ Concretely:
 4. **Shorten, don't expand.** A 7-row feature table becomes 7 short bullets, not 4
    bullets plus 3 invented ones. A long paragraph becomes one tight sentence.
 5. **Design every slide** — never a wall of bullets. Pick the slide type that best
-   matches the content shape (3 items → `feature-grid`; before/after → `compare`;
-   numbered phases → `process-steps`; one big idea → `big-statement`).
-6. **PAVE-themed slides only for PAVE-specific content.** If the paper mentions PAVE
-   Studio in §1.2, that's the *only* slide that should use a `pave-*` type. Every other
-   slide is C&R themed. Don't sprinkle PAVE slides for visual variety.
-7. **Cluster theme switches.** If you do have multiple PAVE slides, put them in one
-   contiguous block. Minimise C&R↔PAVE transitions.
+   matches the content shape (3 items → `grid-cards`; before/after → `vs`;
+   numbered phases → `step-cards` or `flow`; one big idea → `highlight`).
+6. **Use `content` slides with `row` blocks for multi-card layouts.** Cards in a `row`
+   with `columns: 2` or `columns: 3` create professional grid layouts. Never stack cards
+   as full-width blocks.
 
 ---
+
+## Viewport Architecture — MANDATORY RULES
+
+These rules are **non-negotiable invariants**. Every deck must obey them. If you modify the deck generator, verify each rule still holds by testing with a non-16:9 viewport (e.g. 1920×800, 1280×800).
+
+### Rule 1: Cover-mode scaling — no letterboxing
+
+The deck uses `Math.max(sx, sy)` (cover mode), NOT `Math.min` (fit mode). This means:
+- The slide always fills the full viewport width
+- Top and bottom edges may be clipped when the viewport is wider than 16:9
+- **Never switch to `Math.min`** — letterboxing is unacceptable
+
+```js
+const s = Math.max(sx, sy);  // COVER mode — always
+```
+
+### Rule 2: Two layers — viewport-fixed vs slide-absolute
+
+The deck has two distinct element layers. **Never mix them**:
+
+| Layer | Position | Container | When to use |
+|-------|----------|-----------|-------------|
+| **Viewport-fixed** | `position:fixed` | Outside `.slide-wrapper` | Elements that must never be clipped by scaling |
+| **Slide-absolute** | `position:absolute` | Inside `.slide` | Elements that are part of slide content |
+
+**Violating this rule is the #1 cause of bugs.** If an element must be visible in every viewport, it MUST be `position:fixed` at the viewport level. If it's inside the scaled `.slide-wrapper`, it WILL get clipped on non-16:9 viewports.
+
+### Rule 3: Viewport-fixed elements
+
+These four elements are `position:fixed` and sit outside the `.slide-wrapper`:
+
+| Element | CSS | Behavior |
+|---------|-----|----------|
+| **Brand bar** | `position:fixed;bottom:0;left:0;right:0;height:5px;z-index:150` | 5px gradient (`--accent`→`--blue`→`--accent`). On `accent-bg` slides, JS toggles `.accent` class → `background:var(--base);opacity:0.85`. Always visible. `pointer-events:none`. |
+| **Slide number** | `position:fixed;bottom:16px;right:40px;z-index:150` | Monospace `01`/`02`/etc. On `accent-bg` slides, JS toggles `.accent` class → `color:rgba(10,15,30,0.55)`. Always visible. `pointer-events:none`. |
+| **Nav bar** | `position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:200` | Frosted pill. Auto-hides after 3s idle (`.idle` class → `opacity:0;translateY(20px)`). Returns on mouse/touch. |
+| **Hint** | `position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:100` | "Arrow keys / Space to navigate · F for fullscreen". Auto-hides with nav. |
+
+**Never move any of these inside `.slide-wrapper` or change them to `position:absolute`.**
+
+### Rule 4: Slide-absolute elements (clipped by scaling, must use --clip)
+
+These elements are inside the scaled slide and may be clipped. They **must** use `--clip-top` and `--clip-bottom` offsets to stay in the visible area:
+
+| Element | CSS | Clip rule |
+|---------|-----|-----------|
+| **Logo bar** | `position:absolute;top:calc(60px + var(--clip-top,0px))` | PAVE logo **top-left**, client logo **top-right**. Uses `--clip-top` so logo stays visible when top is clipped. |
+| **Slide content** | `padding:calc(120px + var(--clip-top,0px)) ... calc(80px + var(--clip-bottom,0px))` | All `.slide` padding uses clip offsets to keep content in the visible zone. |
+| **Center-xy (divider)** | `padding:calc(130px + var(--clip-top,0px)) ... calc(90px + var(--clip-bottom,0px))` | Section dividers use larger clip-aware padding. |
+
+**If you add a new slide-absolute element, you MUST offset it with `var(--clip-top)` or `var(--clip-bottom)`.** Elements at `top:0` or `bottom:0` without clip offsets will be invisible on wide viewports.
+
+### Rule 5: Logo bar layout
+
+The logo bar uses `justify-content:space-between` with two children:
+
+```
+┌─────────────────────────────────────────────────────┐
+│ [PAVE logo]                    [Client logo]        │
+│  .brand-left                   .brand-right         │
+│  height:42px                   height:42px          │
+└─────────────────────────────────────────────────────┘
+```
+
+- **PAVE logo** is always in `.brand-left` — never centered, never on the right
+- **Client logo** is always in `.brand-right` — never on the left
+- No `×` separator between them
+- The slide number is NOT in the logo bar — it's a viewport-fixed element (Rule 3)
+- On dark backgrounds (`.title-slide`, `.section-divider`, `.accent-bg`): apply `filter:brightness(0);opacity:0.7-0.85` to invert the BLK logo variant to white
+
+### Rule 6: Clip variable calculation
+
+`scaleDeck()` sets `--clip-top` and `--clip-bottom` on the `#deck` element:
+
+```js
+const clip = overflowY / s;  // overflow in CSS pixels, not screen pixels
+deck.style.setProperty('--clip-top', clip + 'px');
+deck.style.setProperty('--clip-bottom', clip + 'px');
+```
+
+- `clip` is measured in the slide's coordinate system (divided by `s`), not the screen's
+- Both top and bottom clip are equal (centered overflow)
+- Any new slide-absolute element must use these variables
+
+---
+
+## When to Use
+
+- AI/tech proposal decks for enterprise clients
+- F&A automation approach presentations
+- Any deck needing PAVE dark (#0a0f1e) + lime-green accent (#e4fe54) visual language
+- When the audience expects a premium, tech-forward aesthetic
+
+## Quick Reference
+
+```bash
+# Generate deck from JSON (pave is the default theme)
+node src/cli/deck.js generate -i content.json -o deck.html --open
+
+# Explicit pave subcommand (same as above)
+node src/cli/deck.js pave generate -i content.json -o deck.html --open
+
+# Light theme
+node src/cli/deck.js light generate -i content.json -o deck.html --open
+
+# Output sample JSON (starting template)
+node src/cli/deck.js sample -o sample-pave.json
+
+# List available background images
+node src/cli/deck.js list-bg
+```
+
+| Option | Description |
+|--------|-------------|
+| `-i, --input <file>` | Content JSON (required) |
+| `-o, --output <file>` | Output HTML path (default: `tmp/<title>.html`) |
+| `--pave-logo <file>` | PAVE logo override |
+| `--cnr-logo <file>` | C&R logo override |
+| `--client-logo <file>` | Client logo for logo bar |
+| `--open` | Open in browser after generation |
+
+## Slide Types
+
+| Type | Purpose | Key Features |
+|------|---------|--------------|
+| `cover` | Full-bleed cover | Logo bar, title, subtitle, date, tags, powered-by C&R |
+| `divider` | Section break | Full-bleed bg image, centered label + title |
+| `content` | General content | Label, headline, body + flexible `blocks[]` |
+| `grid-cards` | Card grid | `card-clip` with cut-corner clip-path, 2 or 3 cols |
+| `step-cards` | Numbered steps | `card-num` with watermark number, 2 or 3 cols |
+| `highlight` | Key statement | Full neon `#e4fe54` background, quote-style |
+| `vs` | Comparison | Side-by-side bad vs good with red/green |
+| `flow` | Process flow | Horizontal pipeline with centered arrows between steps |
+| `thank-you` | Closing slide | Logos, contacts, date |
+
+## Card Types (content blocks)
+
+All card types work inside `blocks[]` on any `content` slide. Use `row` blocks to lay out multiple cards in horizontal grids.
+
+| Card | Visual | Best For |
+|------|--------|----------|
+| `card-clip` | Cut-corner clip-path + coloured border | Primary content, paired comparisons |
+| `card-num` | Watermark number behind content | Steps, phases, numbered items |
+| `card-glass` | Frosted glass + inset glow shadow | Feature showcases, premium content |
+| `card-bracket` | Corner bracket pseudo-element frames | Architecture, boundaries, specs |
+| `card-stat` | Large number + label + optional delta | KPIs, metrics, pricing figures |
+| `card-icon` | Coloured icon box + title + description | Feature grids, capability lists |
+| `card-tier` | Plan card with featured variant + pill badge | Pricing tiers, partner levels |
+| `card-table` | Styled table with header + hover rows | Data, specs, comparisons |
+
+## Layout: `row` Block
+
+Use `row` to arrange cards in horizontal grids. Every multi-card layout **must** use `row` — never stack cards as full-width blocks.
+
+```json
+{ "type": "row", "columns": 2, "blocks": [
+  { "type": "card-stat", "variant": "accent", "label": "Metric", "value": "99%" },
+  { "type": "card-glass", "variant": "blue", "tag": "Feature", "title": "Title", "description": "Desc" }
+]}
+```
+
+`columns` creates a `grid-2` or `grid-3` CSS grid. 2 or 3 columns supported.
+
+## Callout
+
+Insight banner with a subtle 2px accent bar (40% opacity — intentionally understated, not a loud neon bar). Lightbulb icon in a tinted square.
+
+```json
+{ "type": "callout", "variant": "lime|blue|red|cyan|yellow", "text": "Callout text with <b>bold</b>" }
+```
+
+| Variant | Color | Use For |
+|---------|-------|---------|
+| `lime` | Green accent | Tips, best practices |
+| `blue` | Blue | Info, context |
+| `yellow` | Amber | Caution, caveats |
+| `red` | Red | Warnings, anti-patterns |
+| `cyan` | Cyan | Design notes |
+
+**Design rule:** Callouts must never use `border-radius` + `border-left` — that's a generic AI design cliché. The PAVE callout uses a top accent bar + icon square.
+
+## Content JSON Structure
+
+```json
+{
+  "title": "Deck Title",
+  "cover": {
+    "title": "Cover <span class='accent-text'>Title</span>",
+    "subtitle": "Tagline",
+    "date": "C&R Advisory · July 2026",
+    "bgImage": "bg:title",
+    "tags": [
+      { "text": "Category", "color": "lime" },
+      { "text": "Tech", "color": "blue" }
+    ]
+  },
+  "slides": [
+    { "type": "content", ... },
+    { "type": "grid-cards", ... }
+  ]
+}
+```
+
+**Bg image shortcuts:**
+- `"bg:title"`, `"bg:tech"`, `"bg:design"`, `"bg:start"`, `"bg:complete"`, `"bg:discover"`, `"bg:write"`, `"bg:fashion"`, `"bg:products"` — PAVE deck bg shortcuts (9 curated backgrounds)
+- `"branding:filename.jpg"` — C&R Dropbox branding folder images
+- Full local path (e.g. `tmp/pave/deck/bg/unsplash-ai-neural.jpg`) — any image file
+- URL — remote image (not embedded)
+
+Background catalog: `tmp/pave/deck/bg/README.md`
+
+## Slide Schemas
+
+### `cover`
+```json
+{
+  "title": "Main Title",
+  "subtitle": "Optional subtitle",
+  "date": "Date line",
+  "bgImage": "bg:title",
+  "clientName": "Client",
+  "tags": [{ "text": "Tag", "color": "lime|blue|green|gold|red|cyan|purple" }]
+}
+```
+
+Cover automatically includes **"powered by" + C&R logo** below the tags when the C&R logo is embedded.
+
+### `divider`
+```json
+{
+  "label": "Section Label",
+  "title": "Section <span class='accent-text'>Title</span>",
+  "subtitle": "Optional description",
+  "bgImage": "bg:design"
+}
+```
+
+### `content`
+```json
+{
+  "type": "content",
+  "bgClass": "surface|deep|gradient|accent-bg",
+  "label": "§1 · Label",
+  "title": "Headline",
+  "body": "Supporting text",
+  "blocks": [
+    { "type": "p", "text": "Paragraph" },
+    { "type": "p-large", "text": "Large paragraph" },
+    { "type": "row", "columns": 2, "blocks": [
+      { "type": "card-stat", "variant": "accent", "label": "Metric", "value": "99%" },
+      { "type": "card-glass", "variant": "blue", "tag": "Feature", "title": "Title", "description": "Desc" }
+    ]},
+    { "type": "card-clip", "tag": "Tag", "variant": "blue", "title": "Card Title", "items": ["Item 1", "Item 2"] },
+    { "type": "card-num", "num": "01", "numColor": "gold", "tag": "Step", "title": "Step Title", "description": "Step description" },
+    { "type": "callout", "variant": "lime|blue|red|cyan|yellow", "text": "Callout text" },
+    { "type": "checklist", "items": ["Item 1", "Item 2"], "itemColor": "accent" },
+    { "type": "tags", "tags": [{ "text": "Tag", "color": "lime" }] },
+    { "type": "vs", "bad": { "label": "Won't Work", "title": "Bad approach", "items": ["..."] }, "good": { "label": "Works", "title": "Good approach", "items": ["..."] } },
+    { "type": "flow", "steps": [{ "num": "1", "numColor": "gold", "title": "Step", "description": "Desc" }] },
+    { "type": "card-glass", "variant": "blue", "tag": "Feature", "title": "Title", "description": "Desc" },
+    { "type": "card-bracket", "variant": "gold", "tag": "Boundary", "title": "Title", "items": ["Item 1"] },
+    { "type": "card-stat", "variant": "accent", "label": "Metric", "value": "99%", "delta": "+5%", "deltaDir": "up", "sub": "Context" },
+    { "type": "card-icon", "variant": "lime", "icon": "&#9889;", "title": "Feature", "description": "Description" },
+    { "type": "card-tier", "name": "Plan", "price": "$299", "priceSub": "/mo", "pill": "Popular", "featured": true, "variant": "blue", "features": ["Feature 1"] },
+    { "type": "card-table", "variant": "cyan", "columns": ["Col1", "Col2"], "rows": [{ "cells": ["A", "B"] }] },
+    { "type": "html", "html": "<div>Raw HTML</div>" }
+  ]
+}
+```
+
+### `grid-cards` / `step-cards`
+```json
+{
+  "type": "grid-cards",
+  "columns": 2,
+  "label": "Label",
+  "title": "Headline",
+  "body": "Supporting text",
+  "cards": [
+    {
+      "tag": "Card Tag",
+      "variant": "blue|gold|cyan|purple|green",
+      "title": "Card Title",
+      "description": "Card description (for grid-cards)",
+      "items": ["Item 1", "Item 2"],
+      "itemColor": "accent",
+      "num": "01",
+      "numColor": "gold"
+    }
+  ],
+  "callout": { "variant": "lime", "text": "Bottom callout" }
+}
+```
+
+### `highlight`
+```json
+{
+  "type": "highlight",
+  "label": "Key Point",
+  "title": "Bold statement with <span style='border-bottom:8px solid var(--base);padding-bottom:4px;'>underlined emphasis</span>",
+  "points": ["Supporting point 1", "Supporting point 2"]
+}
+```
+
+### `vs`
+```json
+{
+  "type": "vs",
+  "label": "Comparison",
+  "title": "Why X won't work",
+  "body": "Context",
+  "bad": { "label": "Won't Work", "title": "Bad approach", "items": ["Reason 1", "Reason 2"] },
+  "good": { "label": "Works", "title": "Good approach", "items": ["Reason 1", "Reason 2"] }
+}
+```
+
+### `flow`
+```json
+{
+  "type": "flow",
+  "label": "Process",
+  "title": "Step-by-step flow",
+  "steps": [
+    { "num": "1", "numColor": "gold", "title": "Query", "description": "Retrieve data" },
+    { "num": "2", "title": "Process", "description": "Transform data", "titleColor": "cyan" }
+  ]
+}
+```
+
+Arrows between steps are vertically centered (`align-self:center` on `.flow-arrow`). All flow steps stretch to equal height (`align-items:stretch` on the pipeline flex container) so boxes are uniform regardless of description length.
+
+### `thank-you`
+```json
+{
+  "type": "thank-you",
+  "title": "Thank <span class='accent-text'>You</span>",
+  "subtitle": "Project name",
+  "date": "Date line",
+  "contacts": [
+    { "label": "Presented by", "name": "C&R Wise AI" },
+    { "label": "For", "name": "Client" }
+  ]
+}
+```
+
+## Color Variants
+
+Cards, tags, and callouts support these color variants:
+
+| Variant | CSS Variable | Use For |
+|---------|-------------|---------|
+| (default) | `--accent` (#e4fe54) | Primary accent, default state |
+| `blue` | `--blue` (#5b9bff) | Technical details, data |
+| `gold` | `--gold` (#c8a04d) | Warnings, important milestones |
+| `cyan` | `--cyan` (#06b6d4) | Info, secondary technical |
+| `purple` | `--accent-purple` (#8b5cf6) | Innovation, AI-specific |
+| `green` | `--success` (#22c55e) | Success, completion, verified |
+| `red` | `--error` (#ef4444) | Errors, risks, won't-work |
+
+## Background Variants
+
+Set `bgClass` on any slide type:
+
+| Class | Background |
+|-------|-----------|
+| (default) | Solid `#0a0f1e` |
+| `surface` | `#111827` (slightly lighter) |
+| `deep` | Radial gradient, top-lit |
+| `gradient` | 135° diagonal gradient |
+| `accent-bg` | Full `#e4fe54` neon background |
+
+## Navigation
+
+Fixed frosted-pill nav bar — see **Rule 3** in Viewport Architecture for exact CSS.
+
+| Button | Icon | Action |
+|--------|------|--------|
+| Previous | ← arrow | Go to previous slide |
+| Home | 🏠 house SVG | Go to first slide |
+| Counter | `1 / 16` | Current position |
+| Next | → arrow | Go to next slide |
+| Fullscreen | ⛶ | Toggle fullscreen (also `F` key) |
+
+**Keyboard:** Arrow keys, Space (next), F (fullscreen). No "go to last slide" button.
+
+## Cover Slide
+
+The cover includes "powered by" + C&R logo below the tags — muted uppercase text at 14px, logo at 28px height. Automatically rendered when the C&R logo is available.
+
+## Text Formatting
+
+Inline markdown in all text fields:
+- `**bold**` → `<strong>bold</strong>`
+- `*italic*` → `<em>italic</em>`
+- `` `code` `` → `<code>code</code>`
+- CSS classes: `<span class='accent-text'>lime</span>`, `<span class='blue-text'>blue</span>`, `<span class='gold-text'>gold</span>`
+- HTML is passed through safely in all text fields (content JSON is trusted) — `<em>`, `<strong>`, `<span class='...'>`, inline styles all work
+
+## Common Mistakes
+
+| Mistake | Which rule | Fix |
+|---------|-----------|-----|
+| Using `deck-dark` or `cobalt` subcommand | — | Both removed. `pave` is the default — just `deck generate` |
+| Stacking cards without `row` | — | Always wrap multi-card layouts in `{ "type": "row", "columns": N, "blocks": [...] }` |
+| `border-radius` + `border-left` on callouts | — | Banned — generic AI cliché. Use the top accent bar + icon square design |
+| `classList.add('')` with empty string | — | Throws DOMException — use conditional checks |
+| Too many cards per slide | — | Max 6 cards (3×2 grid); 4 is optimal |
+| Overusing `accent-bg` slides | — | One per act maximum; they're accent hits, not standard slides |
+| `flex-grow` on content blocks wrapper | — | Breaks vertical centering — never use it inside `center-y` |
+| Table columns mismatch | — | Use `repeat(N,1fr)` — never duplicate column definitions |
+| Forgetting `--open` flag | — | Add `--open` to immediately preview in browser |
+| Not embedding bg images | — | CLI auto-embeds local images as base64; URLs stay as-is |
+| Using the wrong source doc | — | Multiple versions often exist — confirm the URL/path with the user |
+| Inventing pricing or stats | — | If you can't cite the line in the source, cut it |
+| Brand bar inside `.slide-wrapper` | Rule 2, 3 | Must be `position:fixed` at viewport level — otherwise clipped by cover scaling |
+| Slide number inside `.slide-wrapper` | Rule 2, 3 | Must be `position:fixed` at viewport level — otherwise clipped by cover scaling |
+| Using `Math.min(sx,sy)` for scaling | Rule 1 | Must be `Math.max` (cover mode). Letterboxing is unacceptable. |
+| Logo bar without `--clip-top` offset | Rule 4 | `top:60px` will be clipped on wide viewports. Must use `top:calc(60px + var(--clip-top,0px))` |
+| New element at `top:0` or `bottom:0` without clip var | Rule 4 | Any slide-absolute element must use `var(--clip-top)` or `var(--clip-bottom)` |
+| PAVE logo centered or on the right | Rule 5 | PAVE is always `.brand-left`. Client logo is always `.brand-right`. |
+| Slide number in the logo bar | Rule 3, 5 | Slide number is viewport-fixed, not part of the logo bar |
+
+## Sample Deck
+
+`tmp/sample-pave.json` — unified 16-slide deck combining F&A proposal content (6 slides) with card design variations (7 slides), one cover, one divider between sections, and one thank-you.
 
 ## Workflow
 
-```bash
-# 1. Read the source paper
-dropbox_read "/CnR/Client/Project/proposal.paper"
-
-# 2. Author the deck DSL → /tmp/deck.md (see syntax below)
-
-# 3. Fetch client logo
-node /path/to/openpave-deck/index.js fetch-logo \
-  --client "Acme" --domain acme.com --output /tmp/acme-logo.png
-
-# 4. Render — pick the theme:
-#   light  → C&R light deck (white bg, blue)
-#   dark   → PAVE dark deck  (cobalt bg, lime)
-node /path/to/openpave-deck/index.js light /tmp/deck.md \
-  --client Acme --client-logo /tmp/acme-logo.png
-
-# 5. Open the result
-open /tmp/<deck-title>-deck/index.html
-```
-
----
-
-## Theme selection — two subcommands
-
-There are exactly two ways to render a deck. Pick one based on the audience:
-
-| Command | When to use |
-| --- | --- |
-| `deck light <input>` | C&R light theme. Default for client-facing C&R proposals. Any `pave-*` slide types in the DSL are remapped to their C&R equivalents before rendering. |
-| `deck dark <input>`  | PAVE dark theme. Use for PAVE platform pitches, internal PAVE docs, or any deck where PAVE is the brand on stage. Any generic slide types are remapped to their `pave-*` equivalents. |
-
-There is **no** "mixed" or "as-authored" mode. The subcommand decides the theme for the whole deck. Author your DSL with whichever slide types feel natural — the renderer will translate them to match.
-
-**Remap tables** (live: `deck list-themes`):
-
-`dark` (light → PAVE):
-```
-title          → pave-cover
-split          → pave-split
-case-study     → pave-case-study
-big-statement  → pave-statement
-thank-you      → pave-thank-you
-compare, process-steps  already dark by default
-feature-grid, stats-grid, pricing-table, client-grid, phase-bars
-                        no PAVE equivalent — stay light (warning)
-```
-
-`light` (PAVE → C&R):
-```
-pave-cover      → title
-pave-split      → split
-pave-case-study → case-study
-pave-statement  → big-statement
-pave-thank-you  → thank-you
-pave-content    → split
-pave-divider    → big-statement
-pave-sides, pave-arch, pave-timeline, pave-quote
-                        no C&R equivalent — stay dark (warning)
-```
-
----
-
-## DSL syntax
-
-A deck file has front-matter `@key: value` lines, then one or more slide blocks:
-
-```
-@title: My Deck Title
-@client: Acme
-@contact-name: Anne So
-@contact-email: anne.so@candrholdings.com
-
-::: slide type=<slide-type>
-key: value
-key: value
-list-key:
-  - item one
-  - item two
-nested-list:
-  - title: First
-    body: Description
-  - title: Second
-    body: Description
-:::
-```
-
-Front-matter keys: `@title`, `@client`, `@contact-name`, `@contact-email`.
-
-CLI flags `--client` and `--client-logo` override `@client`.
-
-Every slide is rendered exactly as authored — no pagination, no auto-detection. If a
-slide overflows, fix it in the DSL.
-
----
-
-## Slide types reference
-
-### C&R light theme
-
-#### `title` — cover slide
-```
-::: slide type=title
-title: Above-Ground <em>Photo</em><br/>Verification System
-tagline: Proof-of-Concept Proposal · v2.0
-meta-tags:
-  - C&R Wise AI Limited
-  - 13 April 2026
-  - Customer Installation Services
-:::
-```
-
-#### `split` — text + stat panel (best for "intro a topic with a hero number")
-```
-::: slide type=split
-kicker: Executive Summary
-title: AI-Powered <em>Visual Verification</em>
-body: One short paragraph explaining the slide.
-bullets:
-  - <strong>Pilot scope</strong> — 2 use cases
-  - <strong>Timeline</strong> — 8–10 weeks
-variant: blue
-big-number: 200k
-big-icon: hk-dollar-sign
-big-label: HKD · Phase 1
-:::
-```
-
-#### `feature-grid` — 3 to 6 cards in a single row
-```
-::: slide type=feature-grid
-kicker: Solution Overview
-title: Five <em>Verification Modules</em>
-intro: Optional one-line lead.
-items:
-  - icon: fire
-    title: Exhaust Pipe
-    body: One-sentence description.
-    accent: blue
-  - icon: link
-    title: Pipe Joint
-    body: One-sentence description.
-    accent: accent
-:::
-```
-Accents: `blue`, `accent` (lime), `light`, `green`. Icons are FontAwesome 6 solid names
-(no `fa-` prefix).
-
-**Hard rule:** if you have 5 cards, put all 5 in one row. Never have one orphan card on
-a second row. The renderer already enforces `grid5` and `grid6`; just keep counts to
-3, 4, 5, or 6.
-
-#### `stats-grid` — 4 big numbers
-```
-::: slide type=stats-grid
-kicker: Success Metrics
-title: How We'll <em>Measure Success</em>
-stats:
-  - value: <10s
-    label: Per-photo processing
-    variant: accent
-  - value: >99%
-    label: Sync reliability
-:::
-```
-Variants: `accent` (lime), `light` (blue tint), or omit for default. Max 4 stats.
-
-#### `compare` — left vs right (with `theme: cnr` to stay light)
-```
-::: slide type=compare
-theme: cnr
-kicker: Demarcation
-title: Who Does What
-left:
-  title: C&R
-  items:
-    - Discovery and requirements
-    - AI model development
-right:
-  title: Towngas
-  items:
-    - Provide sample images
-    - Provide API access
-:::
-```
-
-Without `theme: cnr` this renders dark/PAVE — usually you want `theme: cnr`.
-
-#### `process-steps` — numbered phases (with `theme: cnr` to stay light)
-```
-::: slide type=process-steps
-theme: cnr
-kicker: Timeline · 8–10 Weeks
-title: Six Phases to <em>Pilot Deployment</em>
-intro: Optional lead.
-steps:
-  - num: 01
-    icon: magnifying-glass
-    title: Discovery
-    duration: 1 week
-    body: One-sentence description.
-:::
-```
-
-Without `theme: cnr` → PAVE dark theme. Use 4–6 steps.
-
-#### `pricing-table` — itemised cost table
-```
-::: slide type=pricing-table
-kicker: Investment · Phase 1
-title: HKD <em>200,000</em> · Total
-intro: Optional lead.
-rows:
-  - label: Discovery & Planning
-    value: HKD 12,000
-    note: Requirements, data collection
-  - label: Phase 1 Total
-    value: HKD 200,000
-    note: All-inclusive
-:::
-```
-Sized to fit up to 8 rows. Keep total row last.
-
-#### `big-statement` — one bold sentence, full bleed
-```
-::: slide type=big-statement
-kicker: Anti-Fraud · Optional Scope
-title: One unit photographed from <em>multiple angles</em>, submitted as evidence for several.
-body: Optional supporting line.
-:::
-```
-
-#### `client-grid` — logo wall
-#### `case-study` — case-study layout
-#### `phase-bars` — rising bar chart with "WE ARE HERE" highlight
-#### `thank-you` — closing contact slide
-
-```
-::: slide type=thank-you
-title: Let's <em>Build</em>.
-body: Proposal validity — 30 days from issue.
-contact-name: Anne So, Chief Strategy Officer
-contact-email: anne.so@candrholdings.com
-:::
-```
-
-### PAVE dark theme — use sparingly, only for genuine PAVE content
-
-#### `pave-divider` — section break into PAVE territory
-```
-::: slide type=pave-divider
-kicker: Section 03 &mdash; Feasibility Study
-title: Where do we<br>start?
-body: No big-bang rewrite means we start small and prove it. <em class="accent-text">Two slices</em>, chosen to prove the model without disrupting the live system.
-bg-image: assets/bg/two-slices.jpg     # if set, slide uses full-bleed hero-bleed by default
-variant: hero-bleed                      # explicit. Other options: accent | gradient
-:::
-```
-**Variants:**
-- `hero-bleed` (default when `bg-image` is set) — full-bleed bg image with cobalt gradient overlay
-- `accent` — lime-green background; PAVE + client logos auto-swap to **dark**
-- `gradient` — cobalt/purple gradient (the original look)
-
-#### `pave-cover` — full-bleed cover slide
-```
-::: slide type=pave-cover
-bg-image: assets/bg/cover-hero.jpg
-kicker: Feasibility Study &middot; v1.0
-title: HKTB QTS<br>Modernisation
-body: A structured assessment of the path off the JSF/OpenFaces stack.
-meta-tags:
-  - 4 phases &middot; 12 weeks
-  - HKD 200k &middot; Phase 1
-  - Signed feasibility report
-:::
-```
-PAVE × client lockup top-left, title block bottom-left, brand-bar bottom.
-
-#### `pave-quote` — big oversized testimonial / verdict (light bg)
-```
-::: slide type=pave-quote
-kicker: Industry analyst &middot; NEON 2024
-title: JSF and OpenFaces are end-of-life&hellip; modernisation is not optional.
-attribution: NEON &middot; Java EE modernisation report, p.14
-smaller: true                # use 60px instead of 72px for long quotes
-variant: accent              # optional &mdash; lime bg instead of white
-:::
-```
-On white (default) or lime (`variant: accent`) backgrounds, the PAVE wordmark and client logo
-automatically swap to **dark** so they remain visible. **Rule:** light backgrounds → dark logos.
-
-#### `pave-sides` — two-panel "sides" diagram (e.g. Studio / Agents)
-```
-::: slide type=pave-sides
-kicker: &sect; 4 &middot; One system, two sides
-title: One system, two sides
-intro: Build-time and run-time, working off the same data model.
-join-icon: arrow-left-right        # any lucide icon name
-left:
-  logo: assets/logos/pave/studio.png
-  kicker: Powered by PAVE Studio
-  title: Build the system
-  body: Agentic coding at build-time. Fast, opinionated, observable.
-  footer: &sect; 4.1 &middot; Studio
-right:
-  logo: assets/logos/pave/agents.png
-  kicker: Powered by PAVE Agents
-  title: Run the system
-  body: AI agents at run-time. Sit beside the human doing the work.
-  footer: &sect; 4.2 &middot; Agents
-outro: This is the shape &mdash; the next four slides show each side in detail.
-:::
-```
-
-#### `pave-arch` — target-stack architecture diagram
-```
-::: slide type=pave-arch
-kicker: &sect; 3.2 &middot; Target stack
-title: What we will build &mdash; the digitisation piece
-intro: Three surfaces, one shared database.
-rows:
-  - heading: 01 &middot; What we will build &mdash; the digitisation piece
-    boxes:
-      - label: Public surface
-        name: QTS consumer listing
-        sub: React &middot; Next.js &middot; CDN
-        color: var(--pave-light-blue)
-      - label: Reviewer back-office (internal)
-        name: Assessor scoring &middot; reviewer queues
-        sub: React &middot; Next.js
-        accent: true
-      - label: Merchant surface
-        name: Application intake
-        sub: React &middot; Next.js
-:::
-```
-`color` overrides the label colour. `accent: true` gives the box a lime border + tint.
-
-#### `pave-timeline` — vertical timeline
-```
-::: slide type=pave-timeline
-kicker: Phase 1 &middot; Discovery &amp; Mobilisation
-title: D&amp;M timeline
-items:
-  - title: Week 1 &mdash; Kick-off
-    body: Stakeholder alignment, success criteria, access provisioning.
-  - title: Week 2-3 &mdash; Discovery sprints
-    body: Architecture audit, code archaeology, dependency mapping.
-  - title: Week 4 &mdash; Feasibility report
-    body: Findings, risks, slice candidates, costed roadmap.
-    dim: true                  # greys out the dot (use for "later" items)
-:::
-```
-
-#### `pave-thank-you` — dark closing slide
-```
-::: slide type=pave-thank-you
-kicker: Next steps
-title: Thank you.
-body: Questions, kick-off scheduling, and access provisioning &mdash; let&rsquo;s talk.
-contact-name: Anne So
-contact-email: anne.so@candrholdings.com
-meta-tags:
-  - C&R Wise AI Limited
-  - HKTB QTS &middot; v1.0
-:::
-```
-Dark variant of `thank-you` with lime-bordered pill chips.
-
-#### `pave-statement`, `pave-content`, `pave-case-study`, `pave-split`
-
-Same structure patterns as their C&R counterparts but with the dark theme.
-
----
-
-### PAVE component classes — for ad-hoc HTML in `body:` fields
-
-When the standard slide types don't fit, drop raw HTML into `body:` using these component
-classes (all defined in `_head.html`, scoped under `.slide.pave`):
-
-| Class | Purpose |
-| --- | --- |
-| `card-clip` (+ `.blue`, `.gold`) | Clipped-corner card with neon-accent border |
-| `card-num` + child `.big-n` | Numbered card with oversized faded number in the corner |
-| `card-glass` | Translucent glass card with inset accent glow |
-| `card-bracket` | Corner-bracket card (`::before`/`::after` accent corners) |
-| `card-tag` (+ `.blue`, `.gold`) | Mono uppercase label inside a card |
-| `card-h` / `card-p` | Card headline / body paragraph |
-| `p-icon-circle` (+ `.blue`, `.gold`) | Round icon container; lime is default |
-| `sides` / `side-panel.left|.right` / `side-join` | Two-panel diagram (see `pave-sides`) |
-| `arch-box` (+ `.accent`) | Architecture box; lime tint when `.accent` |
-| `timeline` / `timeline-item` / `timeline-dot` (+ `.dim`) | Vertical timeline |
-| `quote-block` (+ `.smaller`) | Oversized display quote |
-| `tag.lime|.blue|.gold|.red|.green` | Small inline pill |
-
-### PAVE variant classes — applied to `.slide.pave`
-
-| Class | Effect |
-| --- | --- |
-| `pave-gradient` | Cobalt → purple → cobalt gradient bg |
-| `pave-surface` | Slightly lifted `#111827` surface bg |
-| `pave-accent-bg` | Lime-green bg &mdash; **logos swap to dark** |
-| `pave-light` | White bg &mdash; **logos swap to dark** |
-| `pave-hero-bleed` | Full-bleed bg image + dark gradient overlay |
-| `pave-cover` | Padding stripped; bottom-anchored content block |
-
-**Light-background rule (locked):** any slide on a white / lime / pale background MUST swap the
-PAVE wordmark to the black lockup. The CSS does this automatically as long as `pave-accent-bg`
-or `pave-light` is on the slide element &mdash; do not hand-swap.
-
-
----
-
-## Authoring rules — quick reference
-
-| Rule | Why |
-| --- | --- |
-| Map paper sections 1:1 in order | Don't reorder the author's narrative |
-| Every bullet traces to a paper line | No fabrication, ever |
-| Shorten, don't expand | Decks are not papers |
-| 3, 4, 5, or 6 cards per `feature-grid` | Single row, no orphans |
-| Max 4 `stats-grid` stats | Layout breaks past 4 |
-| `compare` and `process-steps` need `theme: cnr` | Otherwise they're dark/PAVE |
-| Pricing tables ≤ 8 rows | Fits the frame |
-| One PAVE block, contiguous | Minimise theme thrash |
-| `pave-*` types for PAVE-specific content only | Anti-fraud, pricing, architecture are *not* PAVE topics |
-| Use `<em>...</em>` for accent words in titles | Adds the lime underline treatment |
-
----
-
-## Chrome behaviour (handled by renderer)
-
-- **Logo area:** if `--client-logo` is provided, only the logo is shown (never logo + text
-  duplicated). If no logo, the client name is shown as text. This applies to title,
-  C&R chrome, and PAVE chrome.
-- **C&R logo** flips automatically (black on light slides, white on title/PAVE).
-- **Slide visibility**: slide 1 is shown on first paint regardless of `?slide=` URL.
-- **Overflow:** `.slide.cnr .content` clips at the frame so overlong slides don't bleed.
-
----
-
-## CLI
-
-### `light <input.md>` and `dark <input.md>`
-
-```
-node /path/to/openpave-deck/index.js light <input.md> \
-  [--output-dir <dir>]        # defaults to <inputDir>/<slug>-deck
-  [--client <name>]           # overrides @client front-matter
-  [--client-logo <path>]      # copied to assets/, used in chrome
-  [--contact-name <name>]
-  [--contact-email <email>]
-
-node /path/to/openpave-deck/index.js dark <input.md> [same options]
-```
-
-`light` renders the deck in the C&R light theme (white bg, blue accents).
-`dark` renders the deck in the PAVE dark theme (cobalt bg, neon lime accents).
-See the **Theme selection** section above for the remap tables.
-
-Output goes to `<input-dir>/<slugified-title>-deck/index.html`.
-
-### `fetch-logo`
-
-```
-node /path/to/openpave-deck/index.js fetch-logo \
-  --client "<name>" \
-  [--domain <example.com>] \
-  [--output <path>]
-```
-
-Always pass `--domain` for best results. Falls back to Google's faviconV2 service.
-
-### `list-themes`
-
-Show the two themes (`cnr` / `pave`) and per-slide-type theme defaults.
-
----
-
-## Stage size
-
-All slides are 1920 × 1080 and scaled to fit the viewport.
-
----
-
-## Common pitfalls
-
-1. **Using the wrong source doc.** Multiple versions of the same paper often exist
-   (`v2`, `v3`, `v4`, `PoC`, `SoW`). Confirm the URL/path with the user.
-2. **Inventing pricing or stats** to "fill out" a slide. Cut the slide instead.
-3. **Picking PAVE slide types for non-PAVE content** because they look cooler. They
-   confuse the reader about what's being pitched.
-4. **5-card `feature-grid` causing an orphan.** Renderer handles `grid5`/`grid6` —
-   just keep counts to 3, 4, 5, or 6.
-5. **Pricing table with 10+ rows** → overflows. Consolidate sub-items into notes.
-6. **Long bullets** (>12 words) → wrap awkwardly. Shorten or split.
+1. Read the source paper end-to-end (`dropbox_read` for Paper docs)
+2. Map sections → slides 1:1, in order
+3. `node src/cli/deck.js sample -o tmp/my-deck.json` — generate template
+4. Edit JSON with content: cover, slides, cards, callouts
+5. `node src/cli/deck.js generate -i tmp/my-deck.json -o tmp/my-deck.html --open` — generate and preview
+6. Iterate on JSON content, regenerate until deck is right
+7. Ship the single HTML file — no server, no dependencies, opens in any browser

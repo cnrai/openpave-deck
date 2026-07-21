@@ -1,7 +1,7 @@
 {
   "name": "openpave-deck",
-  "version": "1.0.0",
-  "description": "Generate beautiful C&R-branded HTML presentation decks from a Dropbox Paper or markdown file. Auto-detects PAVE sections and applies the PAVE dark theme.",
+  "version": "3.0.0",
+  "description": "Generate PAVE Design System HTML slide decks from a JSON content definition. Cobalt dark + lime accent theme with card system, accent-bg slides, fixed brand bar, and auto-hide navigation.",
   "main": "index.js",
   "bin": {
     "openpave-deck": "./index.js"

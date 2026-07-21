@@ -1,10 +1,10 @@
 # OpenPAVE Deck Skill
-# Generate beautiful C&R-branded HTML presentation decks from an explicit slide DSL.
+# Generate PAVE-branded HTML presentation decks from JSON content definitions.
 
 name: deck
-version: 2.0.0
-description: "Generate beautiful C&R/PAVE-branded HTML presentation decks from an explicit slide DSL. Two commands: `deck light` (C&R light theme) and `deck dark` (PAVE dark theme). ~22 slide types. PAVE slides support full-bleed bg images, light/accent variants, automatic logo-swap, card-clip / card-num / card-bracket / card-glass, sides diagrams, architecture rows, vertical timelines, big quote slides."
-category: design
+version: 3.0.0
+description: "Generate PAVE Design System HTML presentation decks from a JSON content definition. Default theme is PAVE (cobalt dark + lime-green accent). Also supports C&R light theme. 9+ slide types including cover, divider, content, grid-cards, step-cards, highlight, vs, flow, thank-you. Cards: clip, num, glass, bracket, stat, icon, tier, table. Full-bleed bg images, accent-bg slides, fixed brand bar, auto-hide navigation."
+category: productivity
 
 author:
   name: cnrai
@@ -22,8 +22,9 @@ entrypoint: index.js
 usage_notes: |
   IMPORTANT FOR AI AGENTS:
 
-  This skill is a PURE RENDERER. The calling LLM picks an explicit slide type
-  per slide. There is no auto-detection or auto-pagination.
+  This skill generates self-contained 1920x1080 HTML slide decks using the
+  PAVE Design System. The CLI produces a single HTML file with inline CSS,
+  embedded logos, keyboard navigation, fixed brand bar, and slide numbers.
 
   AUTHORING RULES (when turning a paper into a deck):
   1. Read the source paper end-to-end first (use dropbox_read for Paper docs).
@@ -33,74 +34,54 @@ usage_notes: |
      No invented stats, fabricated quotes, or made-up credentials.
   4. Shorten, don't expand. A 7-row table → 7 short bullets, not 4 + 3 invented.
   5. Design every slide. Pick the slide type that matches the content shape:
-     3 items → feature-grid; before/after → compare; phases → process-steps.
-  6. PAVE-themed slides ONLY for PAVE-specific content. Anti-fraud, pricing,
-     architecture etc. should use C&R themes. Don't sprinkle PAVE for variety.
-  7. Cluster theme switches. One contiguous PAVE block, not scattered.
+     3 items → grid-cards; before/after → vs; phases → flow or step-cards;
+     one big idea → highlight.
+  6. Use content slides with row blocks for multi-card layouts.
+     Never stack cards as full-width blocks.
 
-  GRID SIZING:
-  - feature-grid supports 3, 4, 5, or 6 cards (single row, no orphans)
-  - stats-grid: max 4 stats
-  - pricing-table: max 8 rows
-  - compare and process-steps need `theme: cnr` to stay light
+  VIEWPORT ARCHITECTURE (mandatory):
+  - Cover-mode scaling (Math.max) — no letterboxing, ever
+  - Two layers: viewport-fixed (brand bar, slide number, nav) vs
+    slide-absolute (logo bar, content) — never mix them
+  - Brand bar: position:fixed;bottom:0 — always visible
+  - Slide number: position:fixed;bottom:16px;right:40px — always visible
+  - Logo bar: position:absolute with --clip-top offset inside .slide
+  - PAVE logo always top-left (.brand-left), client logo top-right (.brand-right)
 
-  DSL SYNTAX:
-  Front-matter (@title, @client, @contact-name, @contact-email) followed by
-  blocks like:
-
-    ::: slide type=split
-    kicker: Section Label
-    title: Headline with <em>accent</em>
-    body: One short paragraph.
-    bullets:
-      - <strong>Lead</strong> — terse phrase
-    variant: blue
-    big-number: 200k
-    big-icon: hk-dollar-sign
-    big-label: HKD · Phase 1
-    :::
-
-  See SKILL.md in the repo for full slide type reference.
+  See SKILL.md for the full rule set and slide type reference.
 
 # Available commands
 commands:
+  - name: generate
+    description: Generate an HTML slide deck from a content JSON file (PAVE theme by default)
+    args:
+      - "<input>"
+    options:
+      - --output <file>
+      - --pave-logo <path>
+      - --cnr-logo <path>
+      - --client-logo <path>
+      - --open
+    examples:
+      - 'generate -i content.json -o deck.html --open'
+      - 'generate -i tmp/my-deck.json -o tmp/my-deck.html --client-logo /tmp/acme.png --open'
+
+  - name: sample
+    description: Output a sample content JSON to get started
+    options:
+      - --output <file>
+    examples:
+      - 'sample -o tmp/my-deck.json'
+
+  - name: list-bg
+    description: List available background images (bg shortcuts + branding folder)
+
   - name: light
-    description: Render a C&R light deck. Remaps any pave-* slide types to their C&R equivalents.
+    description: Generate an HTML slide deck using the C&R light theme
     args:
       - "<input>"
     options:
-      - --output-dir <dir>
-      - --client <name>
-      - --client-logo <path>
-      - --contact-name <name>
-      - --contact-email <email>
+      - --output <file>
+      - --open
     examples:
-      - 'light proposal.md --client "Acme" --client-logo /tmp/acme-logo.png'
-
-  - name: dark
-    description: Render a PAVE dark deck. Remaps generic slide types to their pave-* equivalents.
-    args:
-      - "<input>"
-    options:
-      - --output-dir <dir>
-      - --client <name>
-      - --client-logo <path>
-      - --contact-name <name>
-      - --contact-email <email>
-    examples:
-      - 'dark pave-pitch.md --client "Acme"'
-
-  - name: fetch-logo
-    description: Find a client logo on the web (homepage scrape with favicon fallback)
-    options:
-      - --client <name>
-      - --domain <example.com>
-      - --output <path>
-    examples:
-      - 'fetch-logo --client "Acme" --domain acme.com --output /tmp/acme-logo.png'
-
-  - name: list-types
-    description: Show all available slide types
-
-  - name: list-themes
-    description: Show available themes (light / dark) and the remap tables
+      - 'light generate -i content.json -o deck.html --open'
